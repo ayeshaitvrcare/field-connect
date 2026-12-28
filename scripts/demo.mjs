@@ -1,6 +1,7 @@
 // Fictional records for demonstrations. Never runs by itself.
 //   npm run demo:add     adds 5 executives, 13 doctors and a month of activity
 //   npm run demo:more    adds the last 10 of those doctors to demo data that has only the first 3
+//   npm run demo:today   fills today with activity and keeps the team on duty until midnight. Nothing needs to stay running
 //   npm run demo:live    puts the demo team on duty today and keeps them moving until Ctrl+C
 //                        (npm run demo:live -- priya leaves Priya free, to sign in as her on a phone)
 //   npm run demo:remove  removes exactly what was added, and anything attached to it
@@ -177,9 +178,73 @@ async function referral(ids, doctor, indication, tests, contact, patient, at) {
   }
 }
 
+// Demo positions are dated to the end of the day, so nobody turns to "Location unavailable" while nothing is running.
+const hold = (ids) => db.query(`update executive_latest_location l set recorded_at = $2 from work_sessions w where w.id = l.session_id and w.ended_at is null and w.work_date = app.today() and l.executive_id = any($1)`, [ids.executives, istAt(today, 23, 59)])
+/** Closes earlier demo days at 6:30 pm instead of at the held time. */
+async function closeOld(ids) {
+  await db.query(`update executive_latest_location l set recorded_at = (w.work_date + time '18:30') at time zone 'Asia/Kolkata' from work_sessions w where w.id = l.session_id and w.work_date < app.today() and l.executive_id = any($1) and l.recorded_at > (w.work_date + time '18:30') at time zone 'Asia/Kolkata'`, [ids.executives])
+  for (const e of ids.executives) await db.query('select app.close_stale_sessions($1)', [e])
+  await db.query(`update work_sessions set ended_at = greatest(started_at, (work_date + time '18:30') at time zone 'Asia/Kolkata') where executive_id = any($1) and auto_closed and work_date < app.today() and ended_at > (work_date + time '23:50') at time zone 'Asia/Kolkata'`, [ids.executives])
+}
+
+async function present() {
+  const ids = await record(); if (!ids) throw new Error('Add the demo data first: npm run demo:add')
+  if (ids.doctors.length < 13) throw new Error('Add the other doctors first: npm run demo:more')
+  seed = 23 + Number(today.slice(-2)); await closeOld(ids); await db.query('begin')
+  const now = Date.now(), dawn = +istAt(today, 0, 1), questions = await all('select * from questionnaire_questions where is_active order by sort')
+  // Running it again replaces the day in progress.
+  await db.query('delete from visits where session_id in (select id from work_sessions where executive_id = any($1) and ended_at is null)', [ids.executives]); await db.query('delete from work_sessions where executive_id = any($1) and ended_at is null', [ids.executives])
+  // Each day: legs of the route, the doctor at the end of each (null is the centre), and what the executive is doing now.
+  const plan = (e) => { const { legs: [a, b], more: m } = routes[e], mine = e < 3 ? e : null; return [[a, mine], [b, null], [m.a, 3 + e * 2], [m.ab, 4 + e * 2]] }
+  const NOW = ['in_meeting', 'travelling', 'waiting', 'in_meeting', 'travelling']
+  for (let e = 0; e < 5; e++) {
+    const exec = ids.executives[e], pts = [], visits = [], stops = plan(e), status = NOW[e]; let t = 0
+    for (const [n, [leg, d]] of stops.entries()) {
+      const last = n === stops.length - 1, part = last && status === 'travelling' ? leg.slice(0, Math.ceil(leg.length * 0.6)) : leg
+      for (const [lat, lng] of part) { pts.push({ lat, lng, at: t }); t += 20000 }
+      if (last && status === 'travelling') break
+      if (d === null) { t += int(12, 20) * MIN; continue }
+      const v = { d, arrived: t, start: t + int(5, 12) * MIN }; visits.push(v)
+      if (last) { t = status === 'waiting' ? t + 6 * MIN : v.start + 8 * MIN; if (status === 'waiting') v.start = null; v.open = true; break }
+      v.end = v.start + int(10, 18) * MIN; v.out = v.end + 2 * MIN; t = v.out + 3 * MIN
+    }
+    const scale = Math.min(1, (now - dawn) / t), at = (x) => new Date(now - (t - x) * scale)
+    for (const p of pts) p.at = at(p.at)
+    const last = pts.at(-1), s = (await one(`insert into work_sessions (executive_id, status, started_at, start_latitude, start_longitude, start_place, distance_m) values ($1, $2, $3, $4, $5, 'Home', $6) returning id`, [exec, status, at(0), ...routes[e].home, length(pts)])).id
+    await insertPoints(s, exec, pts)
+    await db.query(`insert into executive_latest_location values ($1, $2, $3, $4, 9, now()) on conflict (executive_id) do update set session_id = excluded.session_id, latitude = excluded.latitude, longitude = excluded.longitude, accuracy_m = 9, recorded_at = now()`, [exec, s, last.lat, last.lng])
+    for (const v of visits) {
+      const outcome = v.open ? null : e === 2 && v.d === 7 ? 'met_staff' : 'met_doctor', talk = outcome !== 'met_staff'
+      const { id } = await one(`insert into visits (session_id, executive_id, doctor_id, location_id, arrived_at, checked_in_at, check_in_latitude, check_in_longitude, check_in_accuracy_m, check_in_distance_m, gps_verified, meeting_started_at, meeting_ended_at, checked_out_at, outcome, notes) select $1, $2, $3, l.id, $4, $4, l.latitude, l.longitude, 9, 12, true, $5, $6, $7, $8, $9 from doctor_locations l where l.doctor_id = $3 and l.is_primary returning id`,
+        [s, exec, ids.doctors[v.d], at(v.arrived), v.start && talk ? at(v.start) : null, v.end && talk ? at(v.end) : null, v.open ? null : at(v.out), outcome, v.open ? null : pick(NOTES)])
+      if (!v.open) for (const q of questions) if (q.options.length) await db.query('insert into visit_answers values ($1, $2, $3, $4)', [id, q.id, q.label, q.kind === 'checkbox' ? [q.options[0], ...q.options.slice(1).filter(() => rnd() < 0.4)] : [pick(q.options.slice(0, 2))]])
+      if (outcome === 'met_doctor') await db.query('update follow_ups set completed_at = $4 where executive_id = $1 and doctor_id = $2 and visit_id <> $3 and completed_at is null and due_date <= app.today()', [exec, ids.doctors[v.d], id, at(v.out)])
+    }
+    for (const [i, d] of stops.flatMap(([, d]) => (d === null ? [] : [d])).entries()) await db.query('insert into visit_plans (executive_id, doctor_id, plan_date, sort) values ($1, $2, $3, $4) on conflict do nothing', [exec, ids.doctors[d], today, i])
+  }
+  await hold(ids)
+
+  const had = (await one('select count(*)::int n from referrals where doctor_id = any($1) and app.ist_date(referred_at) = app.today()', [ids.doctors])).n
+  for (let n = had; n < 18; n++) { const i = (n * 3) % MORE.length, [indication, tests] = MORE[i][8][n % MORE[i][8].length]; await referral(ids, ids.doctors[3 + i], indication, tests, 701 + n, `${FIRST[(n * 3 + 5) % FIRST.length]} ${LAST[(n * 2 + 1) % LAST.length]}`, new Date(Math.max(dawn, now - (n - had + 1) * 13 * MIN))) }
+  // Some earlier patients have their investigation today, which gives today's completions and collections.
+  const done = (await one('select count(distinct r.id)::int n from referrals r join referral_items i on i.referral_id = r.id where r.doctor_id = any($1) and i.completed_on = app.today()', [ids.doctors])).n
+  const waiting = await all(`select id, status, arrived_at from referrals where doctor_id = any($1) and status in ('arrived', 'booked', 'contacted', 'received') and app.ist_date(referred_at) < app.today() order by array_position(array['arrived', 'booked', 'contacted', 'received'], status::text), referred_at limit $2`, [ids.doctors, Math.max(0, 9 - done)])
+  for (const [n, r] of waiting.entries()) {
+    const path = ['contacted', 'booked', 'arrived', 'completed'], when = new Date(Math.max(dawn, now - (n + 1) * 11 * MIN)); for (const x of path.slice(path.indexOf(r.status) + 1)) await db.query('insert into referral_status_history (referral_id, status, at) values ($1, $2, $3)', [r.id, x, when])
+    await db.query(`update referrals set status = 'completed', arrived_at = coalesce(arrived_at, $2), completed_at = $2 where id = $1`, [r.id, when])
+    for (const item of await all('select id, tariff_amount from referral_items where referral_id = $1 and is_current', [r.id])) { await db.query('update referral_items set billed_amount = tariff_amount, discount = 0, completed_on = $2 where id = $1', [item.id, today]); await db.query(`insert into payments (item_id, kind, amount, paid_on) values ($1, 'payment', $2, $3)`, [item.id, item.tariff_amount, today]) }
+  }
+  await db.query('commit')
+  console.log('Today is filled in, and the team stays on duty until midnight. Run it again on another day, or to bring the times up to date.')
+}
+
 async function live() {
   const ids = await record(); if (!ids) throw new Error('Add the demo data first: npm run demo:add')
   const free = process.argv.slice(3).map((x) => x.toLowerCase().replace('@demo', '')), wrong = free.find((x) => !EXECUTIVES.some((e) => e[1] === x)); if (wrong) throw new Error(`There is no demo executive called "${wrong}". Use ${EXECUTIVES.map((e) => e[1]).join(', ')}.`)
+  await closeOld(ids)
+  // After demo:today, continue from where everyone is, with the current visits a few minutes old.
+  await db.query(`update visits v set checked_in_at = now() - interval '9 minutes', arrived_at = now() - interval '9 minutes', meeting_started_at = case when meeting_started_at is not null then now() - interval '4 minutes' end from executive_latest_location l where l.session_id = v.session_id and v.checked_out_at is null and l.executive_id = any($1) and l.recorded_at > now() + interval '2 minutes'`, [ids.executives])
+  await db.query(`update executive_latest_location set recorded_at = now() - interval '5 seconds' where executive_id = any($1) and recorded_at > now() + interval '2 minutes'`, [ids.executives])
   const now = Date.now(), team = []
   const visit = async (exec, d, s, times, outcome) => (await one(`insert into visits (session_id, executive_id, doctor_id, location_id, arrived_at, checked_in_at, check_in_latitude, check_in_longitude, check_in_accuracy_m, check_in_distance_m, gps_verified, meeting_started_at, meeting_ended_at, checked_out_at, outcome, notes) select $1, $2, $3, l.id, $4, $4, l.latitude, l.longitude, 9, 12, true, $5, $6, $7, $8, $9 from doctor_locations l where l.doctor_id = $3 and l.is_primary returning id`, [s, exec, d, ...times, outcome, outcome ? pick(NOTES) : null])).id
   for (let e = 0; e < 5; e++) {
@@ -232,7 +297,7 @@ async function live() {
     await db.query('select app.ingest_points(s, $2) from work_sessions s where s.id = $1 and s.ended_at is null', [m.id, JSON.stringify([{ lat: m.at[0], lng: m.at[1], accuracy: 9, at: new Date() }])])
   }
   while (!stop && Date.now() < until) { const t = Date.now(); for (const m of team) await act(m); await new Promise((r) => setTimeout(r, Math.max(0, tick - (Date.now() - t)))) }
-  console.log('\nStopped. Their status will change to "Location unavailable" in a few minutes, and the day closes by itself tomorrow.')
+  await hold(ids); console.log('\nStopped. The team stays where it is, on duty, until midnight.')
 }
 
 async function remove() {
@@ -254,7 +319,7 @@ async function remove() {
 }
 
 try {
-  await db.connect(); const run = { add, more, live, remove }[mode]; if (!run) throw new Error('Use demo:add, demo:more, demo:live or demo:remove')
+  await db.connect(); const run = { add, more, today: present, live, remove }[mode]; if (!run) throw new Error('Use demo:add, demo:more, demo:today, demo:live or demo:remove')
   await run()
 } catch (e) {
   await db.query('rollback').catch(() => {})

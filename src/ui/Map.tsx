@@ -14,9 +14,9 @@ function Fit({ points, on }: { points: [number, number][]; on: string }) {
   useEffect(() => { const o = new ResizeObserver(() => map.invalidateSize()); o.observe(map.getContainer()); return () => o.disconnect() }, [map])
   return null
 }
-export function Map({ points, fitKey, dark, className, children }: { points: [number, number][]; fitKey: string; dark?: boolean; className?: string; children: ReactNode }) {
-  return <div className={`${dark ? 'dark-map' : ''} ${className ?? ''}`}><MapContainer center={[20.6, 78.9]} zoom={5} className="h-full w-full" style={{ background: dark ? '#0b1826' : '#eaeef3' }}>
-    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' maxZoom={19} /><Fit points={points} on={fitKey} />{children}</MapContainer></div>
+export function Map({ points, fitKey, dark, still, className, children }: { still?: boolean; points: [number, number][]; fitKey: string; dark?: boolean; className?: string; children: ReactNode }) {
+  return <div className={`${dark ? 'dark-map' : ''} ${className ?? ''}`}><MapContainer center={[20.6, 78.9]} zoom={5} scrollWheelZoom={!still} className="h-full w-full" style={{ background: dark ? '#0b1826' : '#eaeef3' }}>
+    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' maxZoom={19} />{children}{/* last, so that the children are listening when the view first moves */}<Fit points={points} on={fitKey} /></MapContainer></div>
 }
 export function Route({ route, color = '#19b5c4' }: { route: any; color?: string }) {
   return <><Polyline positions={route.points.map((p: any) => [p[0], p[1]])} pathOptions={{ color, weight: 4, opacity: 0.85 }} />

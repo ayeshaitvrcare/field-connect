@@ -32,3 +32,8 @@ export function Trend({ title, data, x, series, format = String, note }: P) {
       {series.map((s) => <Line key={s.key} dataKey={s.key} name={s.label} stroke={s.color ?? TEAL} strokeWidth={2} dot={data.length < 2 ? { r: 4 } : false} activeDot={{ r: 5 }} isAnimationActive={false} />)}
     </LineChart></ResponsiveContainer></Frame>
 }
+/** A small trend without axes, for a figure that already shows its value. */
+export function Spark({ data, color, label }: { data: number[]; color: string; label: string }) {
+  const top = Math.max(...data, 1), at = data.map((v, i) => `${((i / (data.length - 1)) * 100).toFixed(2)},${(26 - (Math.max(v, 0) / top) * 23).toFixed(2)}`).join(' ')
+  return <svg role="img" aria-label={`${label}: ${data.join(', ')}`} viewBox="0 0 100 28" preserveAspectRatio="none" className="block h-8 w-full"><polygon points={`0,28 ${at} 100,28`} fill={color} opacity={0.12} /><polyline points={at} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
+}

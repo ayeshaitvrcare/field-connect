@@ -133,3 +133,16 @@ test('revoked links stop working and are replaced only on request', async () => 
   await call(f.db, f.admin, 'replace_referral_link', f.doc1, true)
   expect((await as(f.db, f.admin, 'select link_token from doctor_directory where id = $1', [f.doc1]))[0].link_token).not.toBe(f.token)
 })
+
+test('the dashboard trend agrees with the reports', async () => {
+  const trend = (centre: string | null) => as(f.db, f.admin, 'select * from dashboard_trend($1, $1, $2)', [f.today, centre])
+  const [t] = await trend(null), [total] = await biz('total'), people = await as(f.db, f.admin, 'select * from executive_performance($1, $1)', [f.today])
+  expect(total.referrals).toBeGreaterThan(0)
+  expect(t).toMatchObject({ referrals: total.referrals, investigations_completed: total.investigations_completed, net_collections: total.net_collections })
+  expect(t.visits).toBe(people.reduce((s, p) => s + p.visits, 0))
+  for (const centre of new Set(people.map((p) => p.centre_id).filter(Boolean))) {
+    const [c] = await trend(centre), mine = people.filter((p) => p.centre_id === centre)
+    expect(c.referrals).toBe(mine.reduce((s, p) => s + p.referrals, 0))
+    expect(Number(c.net_collections)).toBe(mine.reduce((s, p) => s + Number(p.net_collections), 0))
+  }
+})

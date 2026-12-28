@@ -45,7 +45,7 @@ export const STATUS: Record<string, string> = {
   meeting_completed: 'Meeting completed', on_break: 'On break', day_completed: 'Day completed', unavailable: 'Location unavailable',
 }
 export const STATUS_COLOR: Record<string, string> = {
-  travelling: '#2f7de1', arrived: '#0fa3b1', waiting: '#d99a1c', in_meeting: '#1f9d61',
+  travelling: '#2f7de1', arrived: '#0fa3b1', waiting: '#b8730a', in_meeting: '#1f9d61',
   meeting_completed: '#7a63d2', on_break: '#8695a6', day_completed: '#5c6b7d', unavailable: '#d64545',
 }
 export const OUTCOME: Record<string, string> = {

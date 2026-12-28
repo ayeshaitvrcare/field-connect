@@ -40,7 +40,7 @@ export const Kpi = ({ label, value, note }: { label: string; value: ReactNode; n
   <div className="rounded-xl border border-line bg-white px-4 py-3.5"><div className="text-[13px] text-muted">{label}</div>
     <div className="mt-1 text-2xl font-semibold tracking-tight text-navy">{value}</div>{note && <div className="mt-0.5 text-xs text-muted">{note}</div>}</div>
 )
-const tones = { grey: 'bg-[#eef1f5] text-[#4a5a6c]', teal: 'bg-teal-soft text-teal-dark', green: 'bg-[#e4f5ec] text-[#17714a]', amber: 'bg-[#fdf3dc] text-[#82590a]', red: 'bg-[#fbe9e9] text-[#a02c2c]', blue: 'bg-[#e6effb] text-[#24589e]' }
+const tones = { grey: 'bg-[#eef1f5] text-[#4a5a6c]', teal: 'bg-teal-soft text-teal-dark', green: 'bg-[#e4f5ec] text-[#17714a]', amber: 'bg-[#fdf3dc] text-[#82590a]', red: 'bg-[#fbe9e9] text-[#a02c2c]', blue: 'bg-[#e6effb] text-[#24589e]', purple: 'bg-[#efeafb] text-[#5b3fb8]' }
 export type Tone = keyof typeof tones
 export const Badge = ({ tone = 'grey', children }: { tone?: Tone; children: ReactNode }) => <span className={cx('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', tones[tone])}>{children}</span>
 export const ActiveBadge = ({ on }: { on: boolean }) => <Badge tone={on ? 'green' : 'grey'}>{on ? 'Active' : 'Inactive'}</Badge>
@@ -124,13 +124,21 @@ export function Picker({ label, value, onChange, options, placeholder = 'Select'
     </Field>
   )
 }
-export function DateRange({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
-  const names = { today: 'Today', yesterday: 'Yesterday', this_week: 'This week', last_week: 'Last week', this_month: 'This month', last_month: 'Last month', custom: 'Custom range' }
+const PERIODS = { today: 'Today', yesterday: 'Yesterday', this_week: 'This week', last_week: 'Last week', this_month: 'This month', last_month: 'Last month', custom: 'Custom range' }
+type Period = { value: Range; onChange: (r: Range) => void }
+const CustomDates = ({ value, onChange }: Period) => <><input type="date" aria-label="From" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} className={cx(control, 'w-auto!')} />
+  <input type="date" aria-label="To" value={value.to} min={value.from} max={today()} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} className={cx(control, 'w-auto!')} /></>
+const choose = ({ value, onChange }: Period, k: string) => onChange(k === 'custom' ? { ...value, preset: 'custom' } : preset(k))
+/** The same periods as DateRange, as a row of buttons for wide pages. */
+export function PeriodTabs(p: Period) {
+  return <><div role="group" aria-label="Period" className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-white p-1">{Object.entries(PERIODS).map(([k, v]) => <button key={k} type="button" aria-pressed={k === p.value.preset} onClick={() => choose(p, k)} className={cx('min-h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap', k === p.value.preset ? 'bg-teal text-white' : 'text-muted hover:bg-app hover:text-ink')}>{v}</button>)}</div>
+    {p.value.preset === 'custom' && <CustomDates {...p} />}</>
+}
+export function DateRange({ value, onChange }: Period) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label="Period" value={value.preset} onChange={(e) => onChange(e.target.value === 'custom' ? { ...value, preset: 'custom' } : preset(e.target.value))} className={cx(control, 'w-auto!')}>{Object.entries(names).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      {value.preset === 'custom' && <><input type="date" aria-label="From" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} className={cx(control, 'w-auto!')} />
-        <input type="date" aria-label="To" value={value.to} min={value.from} max={today()} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} className={cx(control, 'w-auto!')} /></>}
+      <select aria-label="Period" value={value.preset} onChange={(e) => choose({ value, onChange }, e.target.value)} className={cx(control, 'w-auto!')}>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      {value.preset === 'custom' && <CustomDates value={value} onChange={onChange} />}
     </div>
   )
 }

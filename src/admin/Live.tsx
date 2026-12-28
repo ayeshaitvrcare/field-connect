@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Marker, Tooltip } from 'react-leaflet'
+import { useSearchParams } from 'react-router'
 import { useRpc, useTable } from '../lib/data'
 import { STATUS, STATUS_COLOR, ago, duration, km, time } from '../lib/format'
 import { Load, cx } from '../ui'
@@ -9,7 +10,7 @@ const state = (e: any) => (e.location_unavailable ? 'unavailable' : e.status)
 const field = 'min-h-10 rounded-lg border border-[#29435f] bg-[#0f2033] px-3 text-sm text-[#dbe6f0] outline-none focus:border-[#19b5c4]'
 
 export default function Live() {
-  const q = useRpc<any[]>('live_executives', {}, { every: 15_000 }), centres = useTable('centres'), [sel, setSel] = useState<string>(), [text, setText] = useState(''), [centre, setCentre] = useState('')
+  const q = useRpc<any[]>('live_executives', {}, { every: 15_000 }), centres = useTable('centres'), [params] = useSearchParams(), [sel, setSel] = useState<string | undefined>(params.get('executive') ?? undefined), [text, setText] = useState(''), [centre, setCentre] = useState('')
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(t) }, [])
   const pick = q.data?.find((e) => e.executive_id === sel), route = useRpc('session_route', { p_session: pick?.session_id }, { enabled: !!pick, every: 30_000 })
   return <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0b1826] text-[#dbe6f0] md:h-dvh">
@@ -27,7 +28,7 @@ export default function Live() {
         {pick && <aside className="shrink-0 overflow-auto border-[#1d3450] p-5 text-sm md:w-80 md:border-l"><h2 className="text-base font-semibold text-white">{pick.name}</h2><p className="text-[#8fa3b8]">{pick.centre ?? 'No centre'}</p>
           <div className="mt-3 inline-flex items-center gap-2 rounded-md bg-[#12273d] px-2.5 py-1.5 font-medium"><span className="size-2.5 rounded-full" style={{ background: STATUS_COLOR[state(pick)] }} />{STATUS[state(pick)]}</div>
           {pick.location_unavailable && <p className="mt-2 text-[#f0b4b4]">Not live. Showing the last position received{pick.updated_at ? ` ${ago(pick.updated_at)}` : ': none yet'}. Activity status: {STATUS[pick.status]}.</p>}{pick.near_home && <p className="mt-2 text-[#8fa3b8]">Near their home, so the position is hidden.</p>}
-          <dl className="mt-4 divide-y divide-[#1d3450]">{([['Latitude', pick.latitude?.toFixed(6) ?? '–'], ['Longitude', pick.longitude?.toFixed(6) ?? '–'], ['GPS accuracy', pick.accuracy_m != null ? `${Math.round(pick.accuracy_m)} m` : '–'], ['Last update', pick.updated_at ? time(pick.updated_at) : '–'], [pick.visit_open ? 'Current doctor' : 'Last doctor', pick.doctor ?? '–'], ['Clinic', pick.clinic ?? '–'], ['Meeting started', time(pick.meeting_started_at)],
+          <dl className="mt-4 divide-y divide-[#1d3450]">{([['Latitude', pick.latitude?.toFixed(6) ?? '–'], ['Longitude', pick.longitude?.toFixed(6) ?? '–'], ['GPS accuracy', pick.accuracy_m != null ? `${Math.round(pick.accuracy_m)} m` : '–'], ['Last update', pick.updated_at ? time(new Date(Math.min(Date.now(), +new Date(pick.updated_at))).toISOString()) : '–'], [pick.visit_open ? 'Current doctor' : 'Last doctor', pick.doctor ?? '–'], ['Clinic', pick.clinic ?? '–'], ['Meeting started', time(pick.meeting_started_at)],
             ['Meeting duration', pick.meeting_started_at ? duration(((pick.meeting_ended_at ? +new Date(pick.meeting_ended_at) : Date.now()) - +new Date(pick.meeting_started_at)) / 1000) : '–'], ['Visits today', pick.visits], ['Distance today (GPS)', km(pick.distance_m)]] as [string, any][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-2.5"><dt className="text-[#8fa3b8]">{k}</dt><dd className="text-right font-medium text-white">{v}</dd></div>)}</dl></aside>}
       </div>
     }}</Load></div>

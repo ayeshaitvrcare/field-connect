@@ -17,6 +17,7 @@
     "admin:recover": "node scripts/admin.mjs recover",
     "demo:add": "node scripts/demo.mjs add",
     "demo:more": "node scripts/demo.mjs more",
+    "demo:today": "node scripts/demo.mjs today",
     "demo:live": "node scripts/demo.mjs live",
     "demo:remove": "node scripts/demo.mjs remove"
   },

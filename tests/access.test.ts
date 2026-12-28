@@ -40,7 +40,7 @@ test('admin functions refuse executives and doctors', async () => {
   const t = f.today
   for (const who of [f.a, f.d1]) {
     for (const [fn, ...args] of [['executive_performance', t, t], ['doctor_performance', t, t], ['business_performance', 'total', t, t],
-      ['live_executives'], ['work_days', t, t], ['daily_trend', t, t], ['admin_referral_context', f.doc1, t],
+      ['live_executives'], ['work_days', t, t], ['daily_trend', t, t], ['dashboard_trend', t, t, null], ['admin_referral_context', f.doc1, t],
       ['set_account_active', f.b.sub, false], ['assign_doctor', f.doc1, f.execB]] as [string, ...unknown[]][])
       await expect(call(f.db, who, fn, ...args), fn).rejects.toThrow(/Not authorised/)
   }
