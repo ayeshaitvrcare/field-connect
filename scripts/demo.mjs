@@ -1,6 +1,8 @@
 // Fictional records for demonstrations. Never runs by itself.
-//   npm run demo:add     adds 5 executives, 3 doctors and a month of activity
+//   npm run demo:add     adds 5 executives, 13 doctors and a month of activity
+//   npm run demo:more    adds the last 10 of those doctors to demo data that has only the first 3
 //   npm run demo:live    puts the demo team on duty today and keeps them moving until Ctrl+C
+//                        (npm run demo:live -- priya leaves Priya free, to sign in as her on a phone)
 //   npm run demo:remove  removes exactly what was added, and anything attached to it
 import { randomInt, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -28,6 +30,20 @@ const DOCTORS = [['Dr. Meera Joshi', 'meera', 'MBBS, DM', 'Neurology', 'Joshi Ne
 const TERRITORIES = ['Vashi', 'Nerul', 'Belapur', 'Kharghar', 'Airoli'], CENTRES = [['Vashi', [19.065, 73.001], 'Sector 30, Vashi'], ['Kharghar', [19.033, 73.064], 'Sector 7, Kharghar']]
 const TESTS = [['MRI Brain', 'MRI', 6500], ['MRI Spine', 'MRI', 7000], ['MRI Knee', 'MRI', 5500], ['CT Brain', 'CT Scan', 2800], ['HRCT Chest', 'CT Scan', 4200], ['FDG PET-CT', 'PET-CT', 14500], ['Ultrasound Abdomen', 'Ultrasound', 1400]]
 const CASES = [[['Recurring headache', [0]], ['Dizziness and imbalance', [0, 3]], ['Radiating neck pain', [1]]], [['Knee pain after a fall', [2]], ['Chronic lower back pain', [1]], ['Shoulder and spine stiffness', [1]]], [['Staging before treatment', [5]], ['Follow-up after treatment', [5, 4]], ['Abdominal swelling', [6]]]]
+// Two for each executive, in the same order: name, qualification, speciality, clinic, address, territory, centre, referrals in the month, cases.
+const MORE_TESTS = [['CT Coronary Angiography', 'CT Scan', 8500], ['CT Abdomen', 'CT Scan', 4800], ['Ultrasound Pelvis', 'Ultrasound', 1500], ['Mammography', 'Mammography', 2200], ['Digital X-Ray Chest', 'X-Ray', 450], ['Thyroid Profile', 'Blood Tests', 550]]
+const MORE = [
+  ['Dr. Rajesh Kulkarni', 'MBBS, MD, DM', 'Cardiology', 'Kulkarni Heart Clinic', 'Sector 2, Koparkhairane', 'Koparkhairane', 0, 11, [['Chest pain on exertion', [7]], ['Breathlessness', [4, 11]]]],
+  ['Dr. Shalini Nair', 'MBBS, MS', 'Gynaecology', 'Nair Women\'s Clinic', 'Sector 5, Sanpada', 'Sanpada', 0, 10, [['Pelvic pain', [9]], ['Breast screening', [10]], ['Irregular cycles', [9, 12]]]],
+  ['Dr. Farhan Siddiqui', 'MBBS, MD', 'General Medicine', 'Siddiqui Family Clinic', 'Sector 24, Juinagar', 'Juinagar', 0, 9, [['Tiredness and weight gain', [12]], ['Persistent cough', [11]], ['Stomach pain', [6]]]],
+  ['Dr. Neha Agarwal', 'MBBS, MD', 'Endocrinology', 'Agarwal Diabetes and Thyroid Centre', 'Sector 6, Nerul', 'Nerul', 0, 8, [['Thyroid swelling', [12]], ['Thyroid review', [12]]]],
+  ['Dr. Vivek Bhagat', 'MBBS, MD', 'Pulmonology', 'Bhagat Chest Clinic', 'Sector 18, Kamothe', 'Kamothe', 1, 8, [['Long-standing cough', [4]], ['Chest infection', [11]]]],
+  ['Dr. Sunil Mhatre', 'MBBS, MS', 'Orthopaedics', 'Mhatre Orthopaedic Centre', 'Old Panvel', 'Panvel', 1, 7, [['Sports injury of the knee', [2]], ['Slipped disc', [1]]]],
+  ['Dr. Kavya Reddy', 'MBBS, MD, DM', 'Gastroenterology', 'Reddy Digestive Care', 'Sector 9, Ghansoli', 'Ghansoli', 0, 6, [['Recurring acidity and pain', [6]], ['Abdominal mass', [8]]]],
+  ['Dr. Arvind Menon', 'MBBS, MS', 'Urology', 'Menon Kidney and Stone Clinic', 'Sector 19, Airoli', 'Airoli', 0, 5, [['Suspected kidney stone', [6, 8]], ['Flank pain', [8]]]],
+  ['Dr. Pallavi Sathe', 'MBBS, DNB', 'Paediatrics', 'Sathe Child Clinic', 'Sector 11, CBD Belapur', 'Belapur', 1, 4, [['Fever and cough', [11]], ['Stomach pain', [6]]]],
+  ['Dr. Thomas Varghese', 'MBBS, MS', 'ENT', 'Varghese ENT Clinic', 'Sector 19, Ulwe', 'Ulwe', 1, 2, [['Hearing loss on one side', [0]]]]]
+const FIRST = ['Aarti', 'Bharat', 'Chitra', 'Dilip', 'Ekta', 'Faisal', 'Gauri', 'Hemant', 'Irfan', 'Juhi', 'Kishor', 'Leena', 'Manoj', 'Namrata', 'Omkar', 'Pradnya', 'Rohit', 'Savita', 'Tushar', 'Vaishali'], LAST = ['Naik', 'Pillai', 'Patel', 'Shinde', 'Khan', 'Dsouza', 'Sharma']
 const PATIENTS = ['Suresh Gaikwad', 'Kavita More', 'Anil Bhosale', 'Rekha Shetty', 'Vikas Jadhav', 'Sunita Pawar', 'Ganesh Mhatre', 'Lata Kadam', 'Prakash Nair', 'Shabana Ansari', 'Deepak Thakur', 'Nirmala Koli', 'Mahesh Gawde', 'Asha Salvi', 'Ramesh Iyer', 'Pooja Chavan', 'Yusuf Khan', 'Seema Dalvi', 'Nitin Kamble', 'Usha Menon', 'Santosh Parab', 'Geeta Rao', 'Arjun Shinde', 'Mary Fernandes', 'Harish Pillai', 'Varsha Tambe', 'Kiran Bhoir', 'Jyoti Sonawane', 'Dinesh Gupta', 'Farida Shaikh']
 const NOTES = ['Interested in same-day reports.', 'Asked for the updated investigation list.', 'Prefers referrals through the link.', 'Requested faster appointment slots for patients.', 'Happy with the last reports. Will refer more patients.'], phone = (n) => String(5550000000 + n)
 
@@ -86,9 +102,9 @@ async function add() {
       if (met && rnd() < 0.4 || ago <= 2 && met) { const due = istDate(+istAt(date, 12) + int(2, 6) * DAY); await db.query('insert into follow_ups (visit_id, doctor_id, executive_id, due_date, note, completed_at) values ($1, $2, $3, $4, $5, $6)', [v, ids.doctors[mine], ids.executives[e], due, 'Share monthly report summary', due < today ? istAt(due, 13) : null]) }
     }
   }
-  for (const [i, patient] of PATIENTS.entries()) await referral(ids, i, patient, istAt(dayBefore(29 - Math.floor(i * 28 / (PATIENTS.length - 1))), int(10, 17), int(0, 59)))
+  for (const [i, patient] of PATIENTS.entries()) await firstReferral(ids, i, patient, istAt(dayBefore(29 - Math.floor(i * 28 / (PATIENTS.length - 1))), int(10, 17), int(0, 59)))
   for (let n = 0; n < 3; n++) for (let e = 0; e < 3; e++) if (n !== 1 || e === 1) await db.query('insert into visit_plans (executive_id, doctor_id, plan_date, note) values ($1, $2, $3, $4)', [ids.executives[e], ids.doctors[e], istDate(Date.now() + n * DAY), n ? null : 'Discuss new investigation list'])
-  await db.query(`insert into audit_logs (action, entity, detail) values ('demo_added', 'demo data', $1)`, [ids])
+  await grow(ids)
   await db.query('commit')
 
   const password = 'demo' + randomInt(100000, 999999), made = []
@@ -100,9 +116,53 @@ async function add() {
   console.log('Demo data added.\n\nLogins (all use the same password):'); for (const m of made) console.log(`  ${m[0].padEnd(10)} ${m[1].padEnd(22)} ${m[2]}`); console.log(`\n  Password: ${password}\n\nRun npm run demo:live to put the team on duty now.`)
 }
 
-async function referral(ids, i, patient, at) {
-  const d = i % 3, [indication, tests] = CASES[d][Math.floor(i / 3) % 3], age = (Date.now() - at) / DAY
-  const r = (await one(`select app.create_referral($1, 'portal', $2, $3) r`, [ids.doctors[d], { submission_key: randomUUID(), patient_name: patient, patient_phone: phone(401 + i), indication, consent: true, items: tests.map((t) => ({ investigation_id: ids.investigations[t] })) }, at])).r
+/** The second group: 10 doctors. Each past day continues in the afternoon from the centre to one or both of the executive's new doctors. */
+async function more() {
+  const ids = await record(); if (!ids) throw new Error('Add the demo data first: npm run demo:add')
+  if (ids.doctors.length > 3) throw new Error('The 10 extra doctors are already there.')
+  console.log('Adding 10 doctors and their activity. This takes a minute or two.')
+  await db.query('begin'); await grow(ids); await db.query('commit')
+  console.log(`Added ${MORE.length} doctors, with visits, routes, referrals and payments. The demo logins and their password are unchanged.`)
+}
+async function grow(ids) {
+  seed = 11
+  const region = (await one('select t.region_id from territories t join executives e on e.territory_id = t.id where e.id = $1', [ids.executives[0]])).region_id, questions = await all('select * from questionnaire_questions where is_active order by sort'), places = []
+  const reuse = async (kind, table, name, col, val) => { const f = await one(`select id from ${table} where lower(name) = lower($1)${col ? ` and ${col} = $2` : ''}`, col ? [name, val] : [name]); if (f) return f.id; const { id } = await one(`insert into ${table} (name${col ? ', ' + col : ''}) values ($1${col ? ', $2' : ''}) returning id`, col ? [name, val] : [name]); ids[kind].push(id); return id }
+  for (const [i, [name, category, price]] of MORE_TESTS.entries()) {
+    const inv = (await one('insert into investigations (code, name, category_id) values ($1, $2, $3) returning id', [`DEMO-${TESTS.length + i + 1}`, name, await reuse('categories', 'investigation_categories', category)])).id; ids.investigations.push(inv)
+    for (const [c, centre] of ids.centres.entries()) await db.query('insert into tariffs (investigation_id, centre_id, amount, effective_from) values ($1, $2, $3, $4)', [inv, centre, price + c * 50, dayBefore(90)])
+  }
+  for (const [i, [name, qual, spec, clinic, address, area, centre, count]] of MORE.entries()) {
+    const e = i >> 1, m = routes[e].more, [lat, lng] = (i % 2 ? m.ab : m.a).at(-1)
+    const { id } = await one(`insert into doctors (code, name, qualification, speciality, phone, territory_id, centre_id, visits_per_month, engagement_status) values ($1, $2, $3, $4, $5, $6, $7, 8, $8) returning id`, [`DEMO-D${i + 4}`, name, qual, spec, phone(211 + i), await reuse('territories', 'territories', area, 'region_id', region), ids.centres[centre], count > 5 ? 'engaged' : count > 2 ? 'new' : 'needs_attention']); ids.doctors.push(id)
+    places.push({ lat, lng, id: (await one('insert into doctor_locations (doctor_id, clinic_name, address, latitude, longitude, is_primary) values ($1, $2, $3, $4, $5, true) returning id', [id, clinic, address, lat, lng])).id })
+    await db.query('insert into doctor_assignments (executive_id, doctor_id, priority, starts_at) values ($1, $2, $3, $4)', [ids.executives[e], id, count > 7 ? 1 : 2, istAt(dayBefore(60), 0)])
+  }
+  await db.query('update executives set daily_visit_target = 2, weekly_visit_target = 10, monthly_visit_target = 45 where id = any($1)', [ids.executives])
+
+  for (let e = 0; e < 5; e++) for (const s of await all(`select w.id, w.work_date::text as date, w.ended_at, w.distance_m, g.recorded_at, g.latitude, g.longitude from work_sessions w cross join lateral (select * from gps_points where session_id = w.id order by recorded_at desc limit 1) g where w.executive_id = $1 and w.work_date < $2 and w.ended_at is not null order by w.work_date`, [ids.executives[e], today])) {
+    const m = routes[e].more, roll = rnd(), stops = roll < 0.35 ? [[0, m.a]] : roll < 0.6 ? [[1, m.b]] : [[0, m.a], [1, m.ab]], pts = []; let t = +s.recorded_at + int(35, 70) * MIN
+    for (const [n, leg] of stops) {
+      const arrive = walk(leg, t, 20, pts), here = places[e * 2 + n], doctor = ids.doctors[3 + e * 2 + n], outcome = rnd() < 0.74 ? 'met_doctor' : pick(['met_staff', 'unavailable', 'postponed']), met = outcome === 'met_doctor', at = arrive + 2 * MIN, wait = int(4, 18) * MIN, talk = int(7, 20) * MIN, out = at + wait + (met ? talk + 2 * MIN : 0), next = met ? pick(['Share the updated tariff list', 'Share monthly report summary', 'Arrange a centre visit']) : null
+      const v = (await one(`insert into visits (session_id, executive_id, doctor_id, location_id, arrived_at, checked_in_at, check_in_latitude, check_in_longitude, check_in_accuracy_m, check_in_distance_m, gps_verified, meeting_started_at, meeting_ended_at, checked_out_at, outcome, notes, next_action) values ($1, $2, $3, $4, $5, $6, $7, $8, 12, $9, true, $10, $11, $12, $13, $14, $15) returning id`, [s.id, ids.executives[e], doctor, here.id, new Date(arrive), new Date(at), here.lat, here.lng, int(3, 40), met ? new Date(at + wait) : null, met ? new Date(at + wait + talk) : null, new Date(out), outcome, met ? pick(NOTES) : null, next])).id
+      if (met || outcome === 'met_staff') for (const q of questions) if (q.options.length) await db.query('insert into visit_answers values ($1, $2, $3, $4)', [v, q.id, q.label, q.kind === 'checkbox' ? [q.options[0], ...q.options.slice(1).filter(() => rnd() < 0.4)] : [pick(q.options.slice(0, 2))]])
+      const due = istDate(+istAt(s.date, 12) + int(2, 6) * DAY); if (met && (due >= today ? rnd() < 0.7 : rnd() < 0.3)) await db.query('insert into follow_ups (visit_id, doctor_id, executive_id, due_date, note, completed_at) values ($1, $2, $3, $4, $5, $6)', [v, doctor, ids.executives[e], due, next, due < today ? istAt(due, 15) : null])
+      t = out + 3 * MIN
+    }
+    const last = pts.at(-1); await insertPoints(s.id, ids.executives[e], pts)
+    await db.query('update work_sessions set distance_m = $2, end_latitude = $3, end_longitude = $4, return_distance_m = $5, ended_at = greatest(ended_at, $6) where id = $1', [s.id, Number(s.distance_m) + length([{ lat: s.latitude, lng: s.longitude }, ...pts]), last.lat, last.lng, metres([last.lat, last.lng], routes[e].home) * 1.3, new Date(t + 10 * MIN)])
+  }
+  let n = 0; for (const [i, d] of MORE.entries()) for (let k = 0; k < d[7]; k++, n++) {
+    const [indication, tests] = d[8][k % d[8].length], ago = 1 + Math.floor(28 * rnd() ** 1.3) // a little busier recently
+    await referral(ids, ids.doctors[3 + i], indication, tests, 501 + n, `${FIRST[(n * 7 + i) % FIRST.length]} ${LAST[n % LAST.length]}`, istAt(dayBefore(ago), int(10, 17), int(0, 59)))
+  }
+  await db.query(`insert into audit_logs (action, entity, detail) values ('demo_added', 'demo data', $1)`, [ids])
+}
+
+const firstReferral = (ids, i, patient, at) => { const d = i % 3, [indication, tests] = CASES[d][Math.floor(i / 3) % 3]; return referral(ids, ids.doctors[d], indication, tests, 401 + i, patient, at) }
+async function referral(ids, doctor, indication, tests, contact, patient, at) {
+  const age = (Date.now() - at) / DAY
+  const r = (await one(`select app.create_referral($1, 'portal', $2, $3) r`, [doctor, { submission_key: randomUUID(), patient_name: patient, patient_phone: phone(contact), indication, consent: true, items: tests.map((t) => ({ investigation_id: ids.investigations[t] })) }, at])).r
   const roll = rnd(), status = age < 1 ? 'received' : age < 3 ? pick(['received', 'contacted', 'booked']) : age < 6 ? pick(['contacted', 'booked', 'arrived', 'completed']) : roll < 0.75 ? 'completed' : roll < 0.84 ? 'arrived' : roll < 0.93 ? 'cancelled' : 'lost'
   const path = { received: [], contacted: ['contacted'], booked: ['contacted', 'booked'], arrived: ['contacted', 'booked', 'arrived'], completed: ['contacted', 'booked', 'arrived', 'completed'], cancelled: ['contacted', 'cancelled'], lost: ['contacted', 'lost'] }[status]
   const when = (n) => new Date(Math.min(Date.now() - 5 * MIN, +at + (n + 1) * 0.7 * DAY)); await db.query('update referral_status_history set at = $2 where referral_id = $1', [r.id, at])
@@ -110,20 +170,25 @@ async function referral(ids, i, patient, at) {
   const came = ['arrived', 'completed'].includes(status), done = status === 'completed'
   await db.query('update referrals set status = $2, arrived_at = $3, completed_at = $4 where id = $1', [r.id, status, came ? when(2) : null, done ? when(3) : null])
   if (done) for (const item of await all('select * from referral_items where referral_id = $1', [r.id])) {
-    const discount = rnd() < 0.3 ? 300 : 0, bill = Number(item.tariff_amount) - discount, day = istDate(when(3)), how = rnd()
+    const small = Number(item.tariff_amount) < 1000, discount = rnd() < 0.3 && !small ? 300 : 0, bill = Number(item.tariff_amount) - discount, day = istDate(when(3)), how = rnd()
     await db.query('update referral_items set billed_amount = $2, discount = $3, completed_on = $4 where id = $1', [item.id, bill, discount, day])
     const pay = (kind, amount, note) => db.query('insert into payments (item_id, kind, amount, paid_on, note) values ($1, $2, $3, $4, $5)', [item.id, kind, amount, day, note])
-    if (how < 0.75) await pay('payment', bill, null); else if (how < 0.9) await pay('payment', Math.round(bill / 200) * 100, 'Part payment'); else { await pay('payment', bill, null); await pay('refund', 500, 'Billing correction') }
+    if (how < 0.75 || small) await pay('payment', bill, null); else if (how < 0.9) await pay('payment', Math.round(bill / 200) * 100, 'Part payment'); else { await pay('payment', bill, null); await pay('refund', 500, 'Billing correction') }
   }
 }
 
 async function live() {
   const ids = await record(); if (!ids) throw new Error('Add the demo data first: npm run demo:add')
+  const free = process.argv.slice(3).map((x) => x.toLowerCase().replace('@demo', '')), wrong = free.find((x) => !EXECUTIVES.some((e) => e[1] === x)); if (wrong) throw new Error(`There is no demo executive called "${wrong}". Use ${EXECUTIVES.map((e) => e[1]).join(', ')}.`)
   const now = Date.now(), team = []
-  const visit = (e, d, s, times, outcome) => one(`insert into visits (session_id, executive_id, doctor_id, location_id, arrived_at, checked_in_at, check_in_latitude, check_in_longitude, check_in_accuracy_m, check_in_distance_m, gps_verified, meeting_started_at, meeting_ended_at, checked_out_at, outcome, notes) select $1, $2, $3, l.id, $4, $4, l.latitude, l.longitude, 9, 12, true, $5, $6, $7, $8, $9 from doctor_locations l where l.doctor_id = $3 and l.is_primary returning id`, [s, ids.executives[e], ids.doctors[d], ...times, outcome, outcome ? pick(NOTES) : null])
+  const visit = async (exec, d, s, times, outcome) => (await one(`insert into visits (session_id, executive_id, doctor_id, location_id, arrived_at, checked_in_at, check_in_latitude, check_in_longitude, check_in_accuracy_m, check_in_distance_m, gps_verified, meeting_started_at, meeting_ended_at, checked_out_at, outcome, notes) select $1, $2, $3, l.id, $4, $4, l.latitude, l.longitude, 9, 12, true, $5, $6, $7, $8, $9 from doctor_locations l where l.doctor_id = $3 and l.is_primary returning id`, [s, exec, d, ...times, outcome, outcome ? pick(NOTES) : null])).id
   for (let e = 0; e < 5; e++) {
-    const exec = ids.executives[e], leg = routes[e].legs; await db.query('select app.close_stale_sessions($1)', [exec])
-    let s = await one('select * from work_sessions where executive_id = $1 and ended_at is null', [exec]), pos
+    if (free.includes(EXECUTIVES[e][1])) continue
+    const exec = ids.executives[e], leg = routes[e].legs, tour = routes[e].more; await db.query('select app.close_stale_sessions($1)', [exec])
+    const mine = await all(`select d.id, l.latitude lat, l.longitude lng from doctor_assignments a join doctors d on d.id = a.doctor_id join doctor_locations l on l.doctor_id = d.id and l.is_primary and l.latitude is not null where a.executive_id = $1 and a.ends_at is null`, [exec])
+    // Today's plan is complete whichever day the demonstration is held.
+    for (const [i, d] of mine.entries()) await db.query(`insert into visit_plans (executive_id, doctor_id, plan_date, sort) values ($1, $2, $3, $4) on conflict do nothing`, [exec, d.id, today, i])
+    let s = await one('select * from work_sessions where executive_id = $1 and ended_at is null', [exec])
     // After a long pause, today's unfinished demo day starts again, so no meeting appears to last for hours.
     if (s && !(await one(`select 1 from executive_latest_location where session_id = $1 and recorded_at > now() - interval '15 minutes'`, [s.id]))) {
       await db.query('delete from visits where session_id = $1', [s.id]); await db.query('delete from work_sessions where id = $1', [s.id]); s = undefined
@@ -133,30 +198,40 @@ async function live() {
       const part = [leg[0], leg[0].slice(0, -14), leg[0], leg[0].slice(0, 60), [...leg[0], ...leg[1].slice(0, 12)]][e], stay = [14, 0, 55, 20, 0][e] * MIN, pts = [], from = Math.max(+istAt(today, 0, 1), now - stay - part.length * 20000 - 20000)
       walk(part, from, Math.max(1, Math.min(20, (now - stay - from) / 1000 / part.length)), pts); const at = +pts.at(-1).at, lim = (t) => new Date(Math.min(now, t))
       s = await one(`insert into work_sessions (executive_id, status, started_at, start_latitude, start_longitude, start_place, distance_m) values ($1, $2, $3, $4, $5, 'Home', $6) returning *`, [exec, ['in_meeting', 'travelling', 'meeting_completed', 'on_break', 'travelling'][e], new Date(from), ...routes[e].home, length(pts)]); await insertPoints(s.id, exec, pts)
-      if (e === 0) await visit(0, 0, s.id, [lim(at + MIN), lim(at + 7 * MIN), null, null], null)
-      if (e === 2) await visit(2, 2, s.id, [lim(at + MIN), lim(at + 12 * MIN), lim(at + 29 * MIN), lim(at + 31 * MIN)], 'met_doctor')
+      if (e === 0) await visit(exec, ids.doctors[0], s.id, [lim(at + MIN), lim(at + 7 * MIN), null, null], null)
+      if (e === 2) await visit(exec, ids.doctors[2], s.id, [lim(at + MIN), lim(at + 12 * MIN), lim(at + 29 * MIN), lim(at + 31 * MIN)], 'met_doctor')
       const p = pts.at(-1); await db.query(`insert into executive_latest_location values ($1, $2, $3, $4, 9, now()) on conflict (executive_id) do update set session_id = excluded.session_id, latitude = excluded.latitude, longitude = excluded.longitude, accuracy_m = 9, recorded_at = now()`, [exec, s.id, p.lat, p.lng])
     }
-    const l = await one('select latitude, longitude from executive_latest_location where executive_id = $1', [exec]), path = [...leg[0], ...leg[1]]; pos = path.reduce((b, p, i) => (metres(p, [l.latitude, l.longitude]) < metres(path[b], [l.latitude, l.longitude]) ? i : b), 0)
-    team.push({ e, exec, id: s.id, path, pos, step: 1, at: [l.latitude, l.longitude] })
+    const l = await one('select latitude, longitude from executive_latest_location where executive_id = $1', [exec]), path = [...leg[0], ...leg[1], ...tour.a, ...tour.ab], pos = path.reduce((b, p, i) => (metres(p, [l.latitude, l.longitude]) < metres(path[b], [l.latitude, l.longitude]) ? i : b), 0)
+    team.push({ e, exec, id: s.id, path, pos, step: 1, at: [l.latitude, l.longitude], mine, began: Date.now() })
   }
-  if (!(await one(`select 1 from referrals where doctor_id = any($1) and app.ist_date(referred_at) = app.today() limit 1`, [ids.doctors]))) for (const [i, n] of ['Rahul Mane', 'Smita Gharat', 'Joseph Dsouza'].entries()) await referral(ids, 90 + i, n, new Date(Math.max(+istAt(today, 0, 1), now - (i + 1) * 25 * MIN)))
-  console.log('The demo team is on duty. Open Live Tracking. Press Ctrl+C to stop.'); let stop = false, sneha = (await one(`select extract(epoch from checked_in_at) * 1000 t from visits where session_id = $1 and checked_out_at is null`, [team[1].id]))?.t ?? null; process.on('SIGINT', () => { stop = true })
-  const until = process.env.DEMO_SECONDS ? Date.now() + process.env.DEMO_SECONDS * 1000 : Infinity
-  while (!stop && Date.now() < until) {
-    for (const m of team) {
-      const s = await one('select * from work_sessions where id = $1 and ended_at is null', [m.id]); if (!s) continue // ended from the app
-      const roaming = m.e === 1 || m.e === 4
-      if (roaming && s.status === 'travelling') { if (!m.path[m.pos + m.step]) m.step = -m.step; m.pos += m.step; m.at = m.path[m.pos] }
-      if (m.e === 1 && s.status === 'arrived' && !(await one('select 1 from visits where session_id = $1', [m.id]))) { sneha = Date.now(); await visit(1, 1, m.id, [new Date(), null, null, null], null); await db.query(`select app.set_status($1, 'waiting')`, [m.id]) }
-      else if (m.e === 1 && s.status === 'arrived') { m.pos += m.step; m.at = m.path[m.pos] ?? m.at }
-      if (sneha && m.e === 1 && s.status === 'waiting' && Date.now() - sneha > 30000) { await db.query('update visits set meeting_started_at = now() where session_id = $1 and checked_out_at is null', [m.id]); await db.query(`select app.set_status($1, 'in_meeting')`, [m.id]) }
-      if (sneha && m.e === 1 && s.status === 'in_meeting' && Date.now() - sneha > 150000) { await db.query(`update visits set meeting_ended_at = now(), checked_out_at = now(), outcome = 'met_doctor', notes = $2 where session_id = $1 and checked_out_at is null`, [m.id, NOTES[4]]); await db.query(`select app.set_status($1, 'travelling')`, [m.id]); m.pos += 2 }
-      // The same function a real phone uses, so filtering and geofencing behave as they do in the field.
-      await db.query('select app.ingest_points(s, $2) from work_sessions s where s.id = $1 and s.ended_at is null', [m.id, JSON.stringify([{ lat: m.at[0], lng: m.at[1], accuracy: 9, at: new Date() }])])
+  if (!(await one(`select 1 from referrals where doctor_id = any($1) and app.ist_date(referred_at) = app.today() limit 1`, [ids.doctors]))) {
+    const ago = (n) => new Date(Math.max(+istAt(today, 0, 1), now - n * 17 * MIN))
+    for (const [i, n] of ['Rahul Mane', 'Smita Gharat', 'Joseph Dsouza'].entries()) await firstReferral(ids, 90 + i, n, ago(i + 1))
+    for (const [n, [i, name]] of [[0, 'Bhavna Lele'], [1, 'Reena Kapoor'], [4, 'Salim Mulla'], [6, 'Pravin Desai']].entries()) if (ids.doctors[3 + i]) await referral(ids, ids.doctors[3 + i], ...MORE[i][8][0], 601 + n, name, ago(n + 4))
+  }
+  console.log(`The demo team is on duty${free.length ? `, except ${free.join(', ')}` : ''}. Open Live Tracking. Press Ctrl+C to stop.`); let stop = false; process.on('SIGINT', () => { stop = true })
+  const until = process.env.DEMO_SECONDS ? Date.now() + process.env.DEMO_SECONDS * 1000 : Infinity, tick = Number(process.env.DEMO_TICK ?? 10000), pace = tick / 10000
+  const status = (m, to) => db.query('select app.set_status($1, $2)', [m.id, to])
+  const act = async (m) => {
+    const s = await one('select * from work_sessions where id = $1 and ended_at is null', [m.id]); if (!s) return // ended from the app
+    const open = await one('select *, (extract(epoch from now() - coalesce(meeting_started_at, checked_in_at)) * 1000)::float8 as age from visits where session_id = $1 and checked_out_at is null', [m.id]), here = Date.now() - m.began
+    if (open && !open.meeting_started_at) { if (open.age > 40000 * pace) { await db.query('update visits set meeting_started_at = now() where id = $1', [open.id]); await status(m, 'in_meeting') } }
+    else if (open) {
+      if (Math.min(open.age, here) > (120 + m.e * 15) * 1000 * pace) {
+        await db.query(`update visits set meeting_ended_at = coalesce(meeting_ended_at, now()), checked_out_at = now(), outcome = 'met_doctor', notes = $2 where id = $1`, [open.id, pick(NOTES)])
+        await db.query('update follow_ups set completed_at = now() where executive_id = $1 and doctor_id = $2 and visit_id <> $3 and completed_at is null and due_date <= app.today()', [m.exec, open.doctor_id, open.id]); await status(m, 'meeting_completed')
+      }
+    } else if (s.status === 'on_break') { if (here > 90000 * pace) await status(m, 'travelling') }
+    else {
+      const seen = (await all('select doctor_id from visits where session_id = $1', [m.id])).map((v) => v.doctor_id), near = s.status === 'arrived' && m.mine.find((d) => !seen.includes(d.id) && metres([d.lat, d.lng], m.at) < 200)
+      if (near) { await visit(m.exec, near.id, m.id, [new Date(), null, null, null], null); m.at = [near.lat, near.lng]; await status(m, 'waiting') }
+      else if (s.status !== 'meeting_completed' || here > 30000 * pace) { if (!m.path[m.pos + m.step]) m.step = -m.step; m.pos += m.step; m.at = m.path[m.pos] }
     }
-    await new Promise((r) => setTimeout(r, Number(process.env.DEMO_TICK ?? 10000)))
+    // The same function a real phone uses, so filtering and geofencing behave as they do in the field.
+    await db.query('select app.ingest_points(s, $2) from work_sessions s where s.id = $1 and s.ended_at is null', [m.id, JSON.stringify([{ lat: m.at[0], lng: m.at[1], accuracy: 9, at: new Date() }])])
   }
+  while (!stop && Date.now() < until) { const t = Date.now(); for (const m of team) await act(m); await new Promise((r) => setTimeout(r, Math.max(0, tick - (Date.now() - t)))) }
   console.log('\nStopped. Their status will change to "Location unavailable" in a few minutes, and the day closes by itself tomorrow.')
 }
 
@@ -179,7 +254,7 @@ async function remove() {
 }
 
 try {
-  await db.connect(); const run = { add, live, remove }[mode]; if (!run) throw new Error('Use demo:add, demo:live or demo:remove')
+  await db.connect(); const run = { add, more, live, remove }[mode]; if (!run) throw new Error('Use demo:add, demo:more, demo:live or demo:remove')
   await run()
 } catch (e) {
   await db.query('rollback').catch(() => {})

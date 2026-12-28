@@ -17,6 +17,7 @@ Field force management and doctor referral tracking for a diagnostic company. On
 | `npm run admin:create` | Create the first Admin (once) |
 | `npm run admin:recover` | Reset an Admin password when nobody can sign in |
 | `npm run demo:add` | Add a fictional Navi Mumbai team for demonstrations |
+| `npm run demo:more` | Add 10 more doctors to demo data created before they existed |
 | `npm run demo:live` | Put the demo team on duty and keep them moving until Ctrl+C |
 | `npm run demo:remove` | Remove the demo data. Do this before real use |
 
