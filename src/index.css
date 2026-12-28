@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-navy: #142b45;
+  --color-navy-2: #1d3b5c;
+  --color-teal: #087f8c;
+  --color-teal-dark: #066772;
+  --color-teal-soft: #e3f2f4;
+  --color-app: #f3f6fa;
+  --color-ink: #243447;
+  --color-muted: #5c6b7d;
+  --color-line: #dfe5ec;
+}
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-app text-ink font-sans antialiased; }
+  button:not(:disabled), [role='button'], select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
+  input, select, textarea { font-size: 16px; }
+  @media (min-width: 768px) { input, select, textarea { font-size: 14px; } }
+}
+.dark-map { background: #0b1826; }
+.dark-map .leaflet-tile-pane { filter: invert(1) hue-rotate(185deg) brightness(0.85) contrast(0.9) saturate(0.45); }
+.dark-map .leaflet-control-attribution { background: #0b1826cc !important; color: #b6c6d6 !important; }
+.dark-map .leaflet-control-attribution a { color: #dbe6f0 !important; }
+.dark-map .leaflet-bar a { background: #142b45; color: #dbe6f0; border-color: #29435f; }
+.leaflet-container { font-family: inherit; z-index: 0; }
+.pin { border-radius: 999px; border: 2px solid #fff; box-shadow: 0 1px 5px #0008; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 11px; }
+.recharts-surface:focus { outline: none; }
