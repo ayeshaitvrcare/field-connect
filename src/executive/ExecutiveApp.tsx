@@ -1,6 +1,6 @@
-import { CalendarDays, Coffee, History as HistoryIcon, House, LogOut, MapPin, Navigation, Phone, PhoneCall, Play, Plus, Square, Stethoscope, UserRound } from 'lucide-react'
+import { CalendarDays, ChevronRight, Coffee, History as HistoryIcon, House, LogOut, MapPin, Navigation, Phone, PhoneCall, Play, Plus, Square, Stethoscope, UserRound } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import { useAuth } from '../lib/auth'
 import { useAction, useRpc } from '../lib/data'
 import { OUTCOME, STATUS, addDays, ago, date, duration, km, num, preset, time, today } from '../lib/format'
@@ -10,6 +10,7 @@ import { LinkCard } from '../ui/LinkCard'
 import { MobileShell } from '../ui/MobileShell'
 import { Planner } from '../planner/Planner'
 import { clock } from '../planner/plan'
+import { Referrals } from './Referrals'
 import { Targets } from './Targets'
 import { FieldProvider, locateOnce, useField } from './tracker'
 import { CallForm, CheckIn, DaySummary, VisitBar, VisitFlow, metres, nearest } from './Visit'
@@ -66,7 +67,7 @@ function Home() {
           <div className="grid grid-cols-2 gap-2.5"><Button size="lg" icon={Coffee} busy={rest.isPending} onClick={() => rest.mutate(s.status !== 'on_break')}>{s.status === 'on_break' ? 'End break' : 'Take a break'}</Button><Button size="lg" variant="navy" icon={Square} onClick={() => setAsk('end')}>End My Day</Button></div></>}
       <Targets />
       <div className="grid grid-cols-2 gap-3"><Kpi label="Planned visits today" value={h.plan.length} note={h.plan.length ? `${left} remaining` : undefined} /><Kpi label="Visits completed" value={h.today.visits} /><Kpi label="Doctors met" value={h.today.met} /><Kpi label="Distance travelled" value={km(h.today.distance_m)} />
-        <div className="col-span-2"><Kpi label="Patient referrals today" value={num(h.referrals_today)} note={`${num(h.referrals_month)} this month`} /></div></div>
+        <Link to="/executive/referrals" className="relative col-span-2 block rounded-xl"><Kpi label="Patient referrals today" value={num(h.referrals_today)} note={`${num(h.referrals_month)} this month`} /><span className="absolute top-1/2 right-4 flex -translate-y-1/2 items-center gap-1 text-sm font-medium text-teal-dark">View details<ChevronRight size={16} /></span></Link></div>
       {next && <Card title="Next planned visit"><PlanItem p={next} />{free && placeOf(next.doctor_id) && <div className="px-5 pb-4"><Button variant="primary" className="min-h-11 w-full" onClick={() => setPlace(placeOf(next.doctor_id))}>Check in</Button></div>}</Card>}
       <Card title={`Pending follow-ups${follow.length ? ` (${follow.length})` : ''}`}>{follow.length ? follow.map((f: any) => <div key={f.id} className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm"><div><strong>{f.doctor}</strong><div className="text-muted">{f.note || 'Follow up'}</div><div className={cx('text-xs', f.due_date < today() ? 'font-medium text-[#a02c2c]' : 'text-muted')}>{f.due_date < today() ? 'Overdue since' : 'Due'} {date(f.due_date)}</div></div><Button size="sm" className="min-h-10" disabled={done.isPending} onClick={() => done.mutate(f)}>Done</Button></div>) : <Empty title="No pending follow-ups" />}</Card>
       {place && <CheckIn place={place} onClose={() => setPlace(null)} />}
@@ -134,5 +135,5 @@ function Profile() {
 }
 export default function ExecutiveApp() {
   return <FieldProvider><MobileShell status={<GpsPill />} nav={[['/executive', 'Home', House], ['/executive/doctors', 'Doctors', Stethoscope], ['/executive/plan', 'Planner', CalendarDays], ['/executive/history', 'History', HistoryIcon], ['/executive/profile', 'Profile', UserRound]]}>
-    <VisitBar /><Routes><Route index element={<Home />} /><Route path="doctors" element={<Doctors />} /><Route path="plan" element={<Plan />} /><Route path="history" element={<History />} /><Route path="profile" element={<Profile />} /><Route path="*" element={<Navigate to="/executive" replace />} /></Routes></MobileShell></FieldProvider>
+    <VisitBar /><Routes><Route index element={<Home />} /><Route path="doctors" element={<Doctors />} /><Route path="plan" element={<Plan />} /><Route path="referrals" element={<Referrals />} /><Route path="history" element={<History />} /><Route path="profile" element={<Profile />} /><Route path="*" element={<Navigate to="/executive" replace />} /></Routes></MobileShell></FieldProvider>
 }

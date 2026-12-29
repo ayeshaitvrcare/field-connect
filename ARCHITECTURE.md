@@ -21,7 +21,7 @@ Most requests go directly from the browser to Supabase, where the database decid
 ## Access control
 
 - **Admins** read tables through row level security. They edit master data directly; referrals, payments, visits and assignments change only through functions that enforce the rules.
-- **Executives and doctors have no table access.** They call narrow functions that derive their identity from the session. No executive function returns patient or financial fields.
+- **Executives and doctors have no table access.** They call narrow functions that derive their identity from the session. Executives see patient names, investigations and revenue only for referrals credited to them, through `my_referrals`, by the owner's decision of 29 December 2026. It returns no phone numbers or clinical notes, and no other executive function returns patient or financial fields.
 - **The public** can reach nothing in the database. The referral page goes through the server, which applies rate limits.
 
 `0006_grants.sql` revokes everything and then lists what is allowed. **A migration that adds a function must revoke it from `public` and `anon` and grant it deliberately**, because Postgres opens new functions to everyone. A test fails if this is missed.

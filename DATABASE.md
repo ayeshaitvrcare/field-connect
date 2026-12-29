@@ -16,6 +16,7 @@ One PostgreSQL database, managed by the numbered files in `supabase/migrations/`
 | `0010_dashboard_trend.sql` | Daily figures for the dashboard |
 | `0011_scan_target.sql` | Monthly scan target; progress towards targets |
 | `0012_visit_planner.sql` | Visit planner: times, purpose, priority and places on `visit_plans`, and its functions |
+| `0013_my_referrals.sql` | An executive's own patients and revenue, by referral date |
 
 ## Tables
 

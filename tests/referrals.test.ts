@@ -161,3 +161,19 @@ test('targets: doctors met and scans, the same for the executive and the Admin',
   for (const who of [f.d1, f.admin]) await expect(call(f.db, who, 'my_targets')).rejects.toThrow()
   await expect(call(f.db, f.a, 'executive_targets', f.execB)).rejects.toThrow()
 })
+
+test('an executive sees their own patients and revenue, and nobody else can', async () => {
+  await call(f.db, f.admin, 'replace_referral_link', f.doc1, true)
+  f.token = (await as(f.db, f.admin, 'select token from doctor_referral_links where doctor_id = $1 and revoked_at is null', [f.doc1]))[0].token
+  const before = await call(f.db, f.a, 'my_referrals', f.today, f.today), { reference } = await submit({ patient_name: 'Asha Rao', items: [{ investigation_id: f.brain }, { investigation_id: f.knee }] })
+  const mine = () => call(f.db, f.a, 'my_referrals', f.today, f.today).then((l: any[]) => l.find((r) => r.patient === 'Asha Rao')), r = await byRef(reference)
+  expect(await mine()).toMatchObject({ doctor: 'Dr One', investigations: 'MRI Brain, MRI Knee', status: 'received', revenue: 0, expected: Number(r.tariff) })
+  for (const i of await items(r.id)) { await call(f.db, f.admin, 'complete_item', i.id, f.today); await call(f.db, f.admin, 'set_billing', i.id, 5000, 0); await call(f.db, f.admin, 'record_payment', i.id, 'payment', 5000, f.today, null) }
+  await call(f.db, f.admin, 'record_payment', (await items(r.id))[0].id, 'refund', 1000, f.today, null)
+  expect(await mine()).toMatchObject({ status: 'completed', revenue: 9000, expected: 0 }); expect(Number((await byRef(reference)).net_collected)).toBe(9000)
+  const list = await call(f.db, f.a, 'my_referrals', f.today, f.today); expect(list).toHaveLength(before.length + 1)
+  expect(JSON.stringify(list)).not.toMatch(/phone|9000000001|indication|Headache|instructions/)
+  expect((await call(f.db, f.b, 'my_referrals', f.today, f.today)).some((x: any) => x.patient === 'Asha Rao')).toBe(false)
+  for (const who of [f.d1, f.admin]) await expect(call(f.db, who, 'my_referrals', f.today, f.today)).rejects.toThrow(/Not authorised/)
+  await expect(call(f.db, f.a, 'my_referrals', '2020-01-01', f.today)).rejects.toThrow(/one year/)
+})

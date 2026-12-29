@@ -36,7 +36,7 @@ Field force management and doctor referral tracking for a diagnostic company. On
 - [x] Reports with CSV and Excel export
 - [ ] Connected to the live Supabase project
 - [ ] Deployed to Vercel and checked on real phones
-- [ ] Privacy review before real patient data is entered
+- [ ] Privacy review before real patient data is entered, including that executives see the names, tests and revenue of patients credited to them
 
 ## Known limitations
 

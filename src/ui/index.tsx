@@ -130,8 +130,8 @@ const CustomDates = ({ value, onChange }: Period) => <><input type="date" aria-l
   <input type="date" aria-label="To" value={value.to} min={value.from} max={today()} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} className={cx(control, 'w-auto!')} /></>
 const choose = ({ value, onChange }: Period, k: string) => onChange(k === 'custom' ? { ...value, preset: 'custom' } : preset(k))
 /** The same periods as DateRange, as a row of buttons for wide pages. */
-export function PeriodTabs(p: Period) {
-  return <><div role="group" aria-label="Period" className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-white p-1">{Object.entries(PERIODS).map(([k, v]) => <button key={k} type="button" aria-pressed={k === p.value.preset} onClick={() => choose(p, k)} className={cx('min-h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap', k === p.value.preset ? 'bg-teal text-white' : 'text-muted hover:bg-app hover:text-ink')}>{v}</button>)}</div>
+export function PeriodTabs(p: Period & { only?: (keyof typeof PERIODS)[] }) {
+  return <><div role="group" aria-label="Period" className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-line bg-white p-1">{(p.only ?? (Object.keys(PERIODS) as (keyof typeof PERIODS)[])).map((k) => [k, PERIODS[k]]).map(([k, v]) => <button key={k} type="button" aria-pressed={k === p.value.preset} onClick={() => choose(p, k)} className={cx('min-h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap', k === p.value.preset ? 'bg-teal text-white' : 'text-muted hover:bg-app hover:text-ink')}>{v}</button>)}</div>
     {p.value.preset === 'custom' && <CustomDates {...p} />}</>
 }
 export function DateRange({ value, onChange }: Period) {
