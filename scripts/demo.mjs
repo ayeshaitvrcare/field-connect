@@ -139,7 +139,7 @@ async function grow(ids) {
     places.push({ lat, lng, id: (await one('insert into doctor_locations (doctor_id, clinic_name, address, latitude, longitude, is_primary) values ($1, $2, $3, $4, $5, true) returning id', [id, clinic, address, lat, lng])).id })
     await db.query('insert into doctor_assignments (executive_id, doctor_id, priority, starts_at) values ($1, $2, $3, $4)', [ids.executives[e], id, count > 7 ? 1 : 2, istAt(dayBefore(60), 0)])
   }
-  await db.query('update executives set daily_visit_target = 2, weekly_visit_target = 10, monthly_visit_target = 45 where id = any($1)', [ids.executives])
+  await db.query('update executives set daily_visit_target = 3, weekly_visit_target = 15, monthly_visit_target = 45, monthly_scan_target = 30 where id = any($1)', [ids.executives])
 
   for (let e = 0; e < 5; e++) for (const s of await all(`select w.id, w.work_date::text as date, w.ended_at, w.distance_m, g.recorded_at, g.latitude, g.longitude from work_sessions w cross join lateral (select * from gps_points where session_id = w.id order by recorded_at desc limit 1) g where w.executive_id = $1 and w.work_date < $2 and w.ended_at is not null order by w.work_date`, [ids.executives[e], today])) {
     const m = routes[e].more, roll = rnd(), stops = roll < 0.35 ? [[0, m.a]] : roll < 0.6 ? [[1, m.b]] : [[0, m.a], [1, m.ab]], pts = []; let t = +s.recorded_at + int(35, 70) * MIN
@@ -187,11 +187,30 @@ async function closeOld(ids) {
   await db.query(`update work_sessions set ended_at = greatest(started_at, (work_date + time '18:30') at time zone 'Asia/Kolkata') where executive_id = any($1) and auto_closed and work_date < app.today() and ended_at > (work_date + time '23:50') at time zone 'Asia/Kolkata'`, [ids.executives])
 }
 
+/** Times for today's planned visits, and a plan for the next six days where the executive has none. */
+async function planAhead(ids) {
+  if (!(await one(`select 1 from information_schema.columns where table_name = 'visit_plans' and column_name = 'plan_time'`))) return
+  const TIMES = ['09:30', '10:30', '11:30', '14:00', '15:00', '16:00', '17:00'], WHY = ['Routine follow-up', 'Share tariff', 'Collect feedback', 'Follow-up on commitment']
+  for (const [e, exec] of ids.executives.entries()) {
+    const used = new Set((await all(`select to_char(plan_time, 'HH24:MI') t from visit_plans where executive_id = $1 and plan_date = $2 and plan_time is not null`, [exec, today])).map((x) => x.t)), free = TIMES.filter((t) => !used.has(t))
+    for (const [i, p] of (await all('select id from visit_plans where executive_id = $1 and plan_date = $2 and plan_time is null order by sort', [exec, today])).entries()) if (free[i]) await db.query('update visit_plans set plan_time = $2, purpose = coalesce(purpose, $3) where id = $1', [p.id, free[i], WHY[(e + i) % 4]])
+    const mine = await all('select doctor_id id from doctor_assignments a join doctors d on d.id = a.doctor_id where a.executive_id = $1 and a.ends_at is null order by d.code', [exec])
+    // Plans without a time, left by an earlier version of the demo.
+    await db.query('delete from visit_plans where executive_id = $1 and doctor_id = any($2) and plan_date > $3 and plan_time is null', [exec, ids.doctors, today])
+    for (let n = 1; n <= 6; n++) {
+      const day = istDate(Date.now() + n * DAY); if (!mine.length || new Date(day + 'T00:00:00Z').getUTCDay() === 0 || await one('select 1 from visit_plans where executive_id = $1 and plan_date = $2 and plan_time is not null', [exec, day])) continue
+      for (let i = 0; i < Math.min(mine.length, n % 2 ? 2 : 1); i++) await db.query(`insert into visit_plans (executive_id, doctor_id, plan_date, plan_time, purpose, priority) values ($1, $2, $3, $4, $5, $6) on conflict (executive_id, doctor_id, plan_date) do update set plan_time = excluded.plan_time, purpose = excluded.purpose`, [exec, mine[(n + i) % mine.length].id, day, TIMES[(i * 3 + e + n) % 7], WHY[(n + i) % 4], i ? 2 : 1])
+    }
+  }
+}
+
 async function present() {
   const ids = await record(); if (!ids) throw new Error('Add the demo data first: npm run demo:add')
   if (ids.doctors.length < 13) throw new Error('Add the other doctors first: npm run demo:more')
   seed = 23 + Number(today.slice(-2)); await closeOld(ids); await db.query('begin')
   const now = Date.now(), dawn = +istAt(today, 0, 1), questions = await all('select * from questionnaire_questions where is_active order by sort')
+  // Demo data added before scan targets existed. Targets you change yourself are kept.
+  await db.query('update executives set daily_visit_target = 3, weekly_visit_target = 15, monthly_scan_target = 30 where id = any($1) and monthly_scan_target is null', [ids.executives])
   // Running it again replaces the day in progress.
   await db.query('delete from visits where session_id in (select id from work_sessions where executive_id = any($1) and ended_at is null)', [ids.executives]); await db.query('delete from work_sessions where executive_id = any($1) and ended_at is null', [ids.executives])
   // Each day: legs of the route, the doctor at the end of each (null is the centre), and what the executive is doing now.
@@ -234,6 +253,7 @@ async function present() {
     await db.query(`update referrals set status = 'completed', arrived_at = coalesce(arrived_at, $2), completed_at = $2 where id = $1`, [r.id, when])
     for (const item of await all('select id, tariff_amount from referral_items where referral_id = $1 and is_current', [r.id])) { await db.query('update referral_items set billed_amount = tariff_amount, discount = 0, completed_on = $2 where id = $1', [item.id, today]); await db.query(`insert into payments (item_id, kind, amount, paid_on) values ($1, 'payment', $2, $3)`, [item.id, item.tariff_amount, today]) }
   }
+  await planAhead(ids)
   await db.query('commit')
   console.log('Today is filled in, and the team stays on duty until midnight. Run it again on another day, or to bring the times up to date.')
 }

@@ -12,6 +12,10 @@ One PostgreSQL database, managed by the numbered files in `supabase/migrations/`
 | `0006_grants.sql` | The complete list of what each role may use |
 | `0007_username_at_sign.sql` | Allows `@` in usernames |
 | `0008_phones_and_login_role.sql` | 10-digit phone rule on every table; account type check at sign-in |
+| `0009_follow_up_needs_meeting.sql` | A follow-up is completed only by meeting the doctor again |
+| `0010_dashboard_trend.sql` | Daily figures for the dashboard |
+| `0011_scan_target.sql` | Monthly scan target; progress towards targets |
+| `0012_visit_planner.sql` | Visit planner: times, purpose, priority and places on `visit_plans`, and its functions |
 
 ## Tables
 
@@ -29,6 +33,7 @@ One PostgreSQL database, managed by the numbered files in `supabase/migrations/`
 - Tariffs are added, never edited. A mistaken entry can only be deactivated.
 - A doctor has at most one current executive. Past assignments are kept.
 - An executive has at most one open work session and one open visit.
+- Planned visits of one executive never overlap. Completed visits cannot be moved or removed. An executive can use only their own schedule.
 - Every phone number is exactly 10 digits; a +91 or leading 0 is removed.
 - Payments are voided with a reason, never deleted. Refunds cannot exceed what was collected.
 - Repeating a submission returns the original referral. The same doctor and patient name within 24 hours is flagged for review.

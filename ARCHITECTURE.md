@@ -14,6 +14,7 @@ Most requests go directly from the browser to Supabase, where the database decid
 | `supabase/migrations/` | Schema, security, business rules and analytics, in SQL |
 | `server/app.ts` | The API. `api/index.ts` exposes it on Vercel; `vite.config.ts` serves it locally |
 | `src/admin`, `src/executive`, `src/doctor`, `src/referral` | One folder per module |
+| `src/planner` | The visit planner used by both Admin and executives. `plan.ts` holds the reordering and suggestion rules |
 | `src/ui`, `src/lib` | Shared components; data access, formatting, files, sign-in |
 | `tests/` | Runs the real migrations on an in-process Postgres |
 

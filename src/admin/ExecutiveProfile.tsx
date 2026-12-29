@@ -1,29 +1,30 @@
 import { ArrowLeft, CalendarPlus, MapPin, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useAction, useRpc, useTable } from '../lib/data'
-import { DAYS, addDays, ago, date, dateTime, duration, inr, km, num, pct, preset, time, today, type Range } from '../lib/format'
+import { DAYS, ago, date, dateTime, duration, inr, km, num, pct, preset, time, type Range } from '../lib/format'
 import { from, rpc, run } from '../lib/supabase'
-import { Badge, Button, Card, DateRange, Empty, Facts, FormModal, Input, Kpi, Load, Modal, Page, SearchBox, Select, Table, Tabs, Toggle } from '../ui'
+import { Badge, Button, Card, DateRange, Empty, Facts, FormModal, Input, Kpi, Load, Modal, Page, SearchBox, Select, Table, Tabs } from '../ui'
 import { ORANGE, Trend } from '../ui/charts'
 import { Map, Route } from '../ui/Map'
 import { Account } from './Account'
+import { Bar, percent } from '../ui/Progress'
 import { DutyBadge } from './Dashboard'
 import { EXEC, ExecutiveForm } from './Executives'
 import { RecordPanel } from './Referrals'
 import { VisitTable, doctorBusiness, doctorCols } from './shared'
 
 export default function ExecutiveProfile() {
-  const { id = '' } = useParams(), [tab, setTab] = useState('overview'), [range, setRange] = useState(preset('this_month')), [open, setOpen] = useState<string | null>(null)
+  const { id = '' } = useParams(), nav = useNavigate(), [tab, setTab] = useState('overview'), [range, setRange] = useState(preset('this_month')), [open, setOpen] = useState<string | null>(null)
   const q = useQuery({ queryKey: ['executives', id], queryFn: () => run<any>(from('executives').select(EXEC).eq('id', id).maybeSingle()) })
   const active = useAction((e: any) => run(from('executives').update({ is_active: !e.is_active }).eq('id', id)), 'Status updated')
   return <Load q={q}>{(e) => !e ? <Empty title="Executive not found" /> : <Page title={<span className="flex items-center gap-3"><Link to="/admin/executives" aria-label="Back to executives" className="rounded-lg p-1 hover:bg-white"><ArrowLeft size={20} /></Link>{e.full_name}{!e.is_active && <Badge>Inactive</Badge>}</span>} sub={`${e.code} · ${e.centre?.name ?? 'No centre assigned'}`}
-    actions={<><Button icon={CalendarPlus} onClick={() => setOpen('plan')}>Plan visits</Button><Button icon={UserPlus} onClick={() => setOpen('assign')}>Assign doctors</Button><Button icon={Pencil} onClick={() => setOpen('edit')}>Edit</Button></>}>
+    actions={<>{e.is_active && <Button icon={CalendarPlus} onClick={() => nav(`/admin/planner?executive=${id}`)}>Plan visits</Button>}<Button icon={UserPlus} onClick={() => setOpen('assign')}>Assign doctors</Button><Button icon={Pencil} onClick={() => setOpen('edit')}>Edit</Button></>}>
     <div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={tab} onChange={setTab} tabs={[['overview', 'Overview'], ['visits', 'Doctor Visits'], ['referrals', 'Patient Referrals'], ['route', 'Route History']]} /><DateRange value={range} onChange={setRange} /></div>
     {tab === 'overview' && <><Overview id={id} range={range} /><Card title="Profile and access" actions={<Button size="sm" busy={active.isPending} onClick={() => active.mutate(e)}>{e.is_active ? 'Deactivate executive' : 'Activate executive'}</Button>}><div className="grid gap-5 px-5 pb-5"><Facts className="md:grid-cols-4" items={[['Contact', e.phone], ['Region', e.region?.name], ['Territory', e.territory?.name], ['Working hours', e.work_start ? `${e.work_start.slice(0, 5)} to ${e.work_end?.slice(0, 5) ?? 'default'}` : 'Default'], ['Working days', e.working_days?.map((d: number) => DAYS[d - 1]).join(', ') ?? 'Default']]} /><Account role="executive" linkId={id} name={e.full_name} userId={e.user_id} username={e.profile?.username} active={e.profile?.is_active} /></div></Card><Places e={e} /></>}
     {tab === 'visits' && <Visits id={id} range={range} />}{tab === 'referrals' && <Refs id={id} range={range} />}{tab === 'route' && <Routes id={id} range={range} />}
-    {open === 'edit' && <ExecutiveForm row={e} onClose={() => setOpen(null)} />}{open === 'plan' && <PlanModal id={id} onClose={() => setOpen(null)} />}{open === 'assign' && <AssignModal id={id} onClose={() => setOpen(null)} />}
+    {open === 'edit' && <ExecutiveForm row={e} onClose={() => setOpen(null)} />}{open === 'assign' && <AssignModal id={id} onClose={() => setOpen(null)} />}
   </Page>}</Load>
 }
 function Overview({ id, range }: { id: string; range: Range }) {
@@ -31,7 +32,7 @@ function Overview({ id, range }: { id: string; range: Range }) {
   return <Load q={q}>{([r]) => <><div className="flex flex-wrap items-center gap-3 text-sm"><DutyBadge r={r} /><span className="text-muted">Last location update: {ago(r.last_seen)}</span></div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4"><Kpi label="Attendance" value={`${r.working_days} of ${r.scheduled_days}`} note="days worked, of scheduled days" /><Kpi label="Doctor visits" value={num(r.visits)} note={`${r.unique_doctors} different doctors, ${r.calls} calls`} /><Kpi label="Doctors met" value={num(r.met)} note={`${r.unsuccessful} unsuccessful attempts`} /><Kpi label="Distance travelled" value={km(r.distance_m)} note={`plus ${km(r.return_distance_m)} estimated return`} />
       <Kpi label="Patients referred" value={num(r.referrals)} /><Kpi label="Investigations completed" value={num(r.investigations_completed)} /><Kpi label="Potential referral value" value={inr(r.tariff_value)} note="at standard tariff" /><Kpi label="Net collections" value={inr(r.net_collections)} /></div>
-    <div className="grid gap-5 lg:grid-cols-3"><Card title="Visit targets"><div className="grid gap-5 px-5 pb-5">{t.data && ([['Today', t.data.day], ['This week', t.data.week], ['This month', t.data.month]] as [string, any][]).map(([k, v]) => <div key={k}><div className="mb-1.5 flex justify-between text-sm"><span>{k}</span><span><strong>{v.done}</strong> of {v.target} <span className="text-muted">({pct(v.done, v.target)})</span></span></div><div className="h-2 overflow-hidden rounded-full bg-teal-soft"><div className="h-full rounded-full bg-teal" style={{ width: `${Math.min(100, v.target ? (v.done / v.target) * 100 : 0)}%` }} /></div></div>)}</div></Card>
+    <div className="grid gap-5 lg:grid-cols-3"><Card title="Targets"><div className="grid gap-5 px-5 pb-5">{t.data && ([['Doctors met today', t.data.day], ['Doctors met this week', t.data.week], ['Doctors met this month', t.data.month], ['Scans this month', t.data.scans]] as [string, any][]).map(([k, v]) => <div key={k}><div className="mb-1.5 flex justify-between text-sm"><span>{k}</span><span><strong>{v.done}</strong> of {v.target} <span className="text-muted">({percent(v)}%)</span></span></div><Bar goal={v} label={k} /></div>)}</div></Card>
       <div className="lg:col-span-2"><Trend title="Field activity by day" x="day" data={(days.data ?? []).map((d) => ({ ...d, day: date(d.day).slice(0, 6) }))} series={[{ key: 'visits', label: 'Visits' }, { key: 'met', label: 'Doctors met', color: ORANGE }]} /></div></div></>}</Load>
 }
 function Places({ e }: { e: any }) {
@@ -80,10 +81,4 @@ function AssignModal({ id, onClose }: { id: string; onClose: () => void }) {
   const save = useAction(async () => { for (const [d, p] of Object.entries(change)) await rpc('assign_doctor', { p_doctor: d, p_executive: p ? id : null, p_priority: p ? Number(p) : null }) }, 'Assignments saved', onClose)
   return <Modal wide title="Assign doctors" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!Object.keys(change).length} busy={save.isPending} onClick={() => save.mutate()}>Save</Button></>}><SearchBox value={text} onChange={setText} placeholder="Search doctor or clinic" /><div className="mt-3"><Load q={q}>{(all) => <Table rows={all.filter((d) => d.is_active && `${d.name} ${d.clinic_name}`.toLowerCase().includes(text.toLowerCase()))} empty="No doctors found" cols={[
     { key: 'name', header: 'Doctor' }, { key: 'clinic_name', header: 'Clinic' }, { key: 'executive_name', header: 'Current executive' }, { key: 'x', header: 'This executive', sort: false, render: (d: any) => { const was = d.executive_id === id ? String(d.priority) : ''; return <select aria-label={`Assignment for ${d.name}`} value={change[d.id] ?? was} onChange={(e) => { const c: Record<string, string> = { ...change, [d.id]: e.target.value }; if (e.target.value === was) delete c[d.id]; setChange(c) }} className="min-h-9 rounded-lg border border-line px-2"><option value="">Not assigned</option><option value="1">High priority</option><option value="2">Normal priority</option><option value="3">Low priority</option></select> } }]} />}</Load></div><p className="mt-3 text-xs text-muted">Moving a doctor affects new referrals only. Earlier referrals keep their original executive.</p></Modal>
-}
-function PlanModal({ id, onClose }: { id: string; onClose: () => void }) {
-  const [d, setD] = useState(today()), [note, setNote] = useState(''), docs = useRpc<any[]>('doctor_performance', { p_from: addDays(today(), -30), p_to: today(), p_executive: id }), plan = useQuery({ queryKey: ['visit_plans', id, d], queryFn: () => run<any[]>(from('visit_plans').select('*').eq('executive_id', id).eq('plan_date', d).order('sort')) })
-  const toggle = useAction((x: { doctor: string; on: boolean }) => run(x.on ? from('visit_plans').insert({ executive_id: id, doctor_id: x.doctor, plan_date: d, note: note || null, sort: (plan.data?.at(-1)?.sort ?? 0) + 1 }) : from('visit_plans').delete().eq('executive_id', id).eq('doctor_id', x.doctor).eq('plan_date', d)))
-  return <Modal title="Plan visits" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}><div className="grid gap-4"><Input label="Date" type="date" min={today()} value={d} onChange={(e) => e.target.value && setD(e.target.value)} /><Input label="Note for the doctors you add next" value={note} onChange={(e) => setNote(e.target.value)} hint="Optional. Visits appear in the order you select them." />
-    <Load q={docs}>{(all) => { const rows = all.filter((x) => x.is_assigned && x.is_active).sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.name.localeCompare(b.name)); return rows.length ? <div className="divide-y divide-line rounded-lg border border-line px-3">{rows.map((x) => { const n = plan.data?.findIndex((p) => p.doctor_id === x.doctor_id) ?? -1; return <div key={x.doctor_id} className="flex items-center justify-between gap-2"><Toggle label={`${n >= 0 ? `${n + 1}. ` : ''}${x.name}`} checked={n >= 0} onChange={(on) => toggle.mutate({ doctor: x.doctor_id, on })} />{x.overdue ? <Badge tone="red">Overdue</Badge> : <span className="text-xs text-muted">Last: {date(x.last_visit)}</span>}</div> })}</div> : <Empty title="No doctors assigned" /> }}</Load></div></Modal>
 }

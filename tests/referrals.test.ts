@@ -146,3 +146,18 @@ test('the dashboard trend agrees with the reports', async () => {
     expect(Number(c.net_collections)).toBe(mine.reduce((s, p) => s + Number(p.net_collections), 0))
   }
 })
+
+test('targets: doctors met and scans, the same for the executive and the Admin', async () => {
+  await as(f.db, f.admin, 'update executives set daily_visit_target = 15, monthly_scan_target = 100 where id = $1', [f.execA])
+  const before = await call(f.db, f.a, 'my_targets')
+  await f.db.query(`insert into visits (executive_id, doctor_id, checked_in_at, checked_out_at, outcome) select $1, $2, now(), now(), o::visit_outcome from unnest(array['met_doctor', 'met_doctor', 'met_staff', 'unavailable', 'telephone']) o`, [f.execA, f.doc1])
+  const mine = await call(f.db, f.a, 'my_targets'), [p] = await as(f.db, f.admin, 'select * from executive_performance($1, $1, $2)', [f.today, f.execA])
+  expect(mine.day).toEqual({ target: 15, done: before.day.done + 2 })
+  expect(mine.scans.target).toBe(100)
+  expect(mine.scans.done).toBe(p.investigations_completed)
+  expect(mine.scans.done).toBeGreaterThan(0)
+  expect(await call(f.db, f.admin, 'executive_targets', f.execA)).toEqual(mine)
+  expect((await call(f.db, f.b, 'my_targets')).day.target).toBe(8) // the organisation default
+  for (const who of [f.d1, f.admin]) await expect(call(f.db, who, 'my_targets')).rejects.toThrow()
+  await expect(call(f.db, f.a, 'executive_targets', f.execB)).rejects.toThrow()
+})

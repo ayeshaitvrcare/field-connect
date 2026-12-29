@@ -8,6 +8,9 @@ import { api, rpc } from '../lib/supabase'
 import { Badge, Button, Card, DateRange, Empty, Facts, FormModal, Input, Kpi, Load, Modal, Notice, PhoneInput, SearchBox, Tabs, Toggle, cx, useToast } from '../ui'
 import { LinkCard } from '../ui/LinkCard'
 import { MobileShell } from '../ui/MobileShell'
+import { Planner } from '../planner/Planner'
+import { clock } from '../planner/plan'
+import { Targets } from './Targets'
 import { FieldProvider, locateOnce, useField } from './tracker'
 import { CallForm, CheckIn, DaySummary, VisitBar, VisitFlow, metres, nearest } from './Visit'
 
@@ -61,7 +64,8 @@ function Home() {
           <Card className="p-4 text-sm"><div className="flex justify-between"><span className="text-muted">Started</span><strong>{time(s.started_at)} · {s.start_place}</strong></div><div className="mt-2 flex justify-between"><span className="text-muted">Location last sent</span><strong>{ago(sentAt ?? h.last_fix_at)}</strong></div>
             <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Keep this page open while travelling. Browsers stop sharing location when the phone is locked or the page is in the background.</p></Card>
           <div className="grid grid-cols-2 gap-2.5"><Button size="lg" icon={Coffee} busy={rest.isPending} onClick={() => rest.mutate(s.status !== 'on_break')}>{s.status === 'on_break' ? 'End break' : 'Take a break'}</Button><Button size="lg" variant="navy" icon={Square} onClick={() => setAsk('end')}>End My Day</Button></div></>}
-      <div className="grid grid-cols-2 gap-3"><Kpi label="Planned visits today" value={h.plan.length} note={h.plan.length ? `${left} remaining` : undefined} /><Kpi label="Visits completed" value={h.today.visits} note={`Target ${h.executive.daily_target}`} /><Kpi label="Doctors met" value={h.today.met} /><Kpi label="Distance travelled" value={km(h.today.distance_m)} />
+      <Targets />
+      <div className="grid grid-cols-2 gap-3"><Kpi label="Planned visits today" value={h.plan.length} note={h.plan.length ? `${left} remaining` : undefined} /><Kpi label="Visits completed" value={h.today.visits} /><Kpi label="Doctors met" value={h.today.met} /><Kpi label="Distance travelled" value={km(h.today.distance_m)} />
         <div className="col-span-2"><Kpi label="Patient referrals today" value={num(h.referrals_today)} note={`${num(h.referrals_month)} this month`} /></div></div>
       {next && <Card title="Next planned visit"><PlanItem p={next} />{free && placeOf(next.doctor_id) && <div className="px-5 pb-4"><Button variant="primary" className="min-h-11 w-full" onClick={() => setPlace(placeOf(next.doctor_id))}>Check in</Button></div>}</Card>}
       <Card title={`Pending follow-ups${follow.length ? ` (${follow.length})` : ''}`}>{follow.length ? follow.map((f: any) => <div key={f.id} className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm"><div><strong>{f.doctor}</strong><div className="text-muted">{f.note || 'Follow up'}</div><div className={cx('text-xs', f.due_date < today() ? 'font-medium text-[#a02c2c]' : 'text-muted')}>{f.due_date < today() ? 'Overdue since' : 'Due'} {date(f.due_date)}</div></div><Button size="sm" className="min-h-10" disabled={done.isPending} onClick={() => done.mutate(f)}>Done</Button></div>) : <Empty title="No pending follow-ups" />}</Card>
@@ -74,7 +78,7 @@ function Home() {
     </>
   }}</Load>
 }
-const PlanItem = ({ p }: { p: any }) => <div className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"><div><strong className={cx(p.done && 'text-muted line-through')}>{p.doctor}</strong><div className="text-muted">{[p.clinic, p.address].filter(Boolean).join(', ')}</div>{p.note && <div className="mt-1">{p.note}</div>}{p.priority === 1 && <div className="mt-1.5"><Badge tone="amber">High priority</Badge></div>}</div>
+const PlanItem = ({ p }: { p: any }) => <div className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"><div>{p.time && <div className="text-xs font-medium text-teal-dark">{clock(p.time)}</div>}<strong className={cx(p.done && 'text-muted line-through')}>{p.doctor}</strong><div className="text-muted">{[p.clinic, p.address].filter(Boolean).join(', ')}</div>{p.note && <div className="mt-1">{p.note}</div>}{p.priority === 1 && <div className="mt-1.5"><Badge tone="amber">High priority</Badge></div>}</div>
   {p.done ? <Badge tone="green">Visited</Badge> : p.latitude != null && <a href={mapsUrl(p)} target="_blank" rel="noreferrer" aria-label={`Directions to ${p.doctor}`} className="grid size-11 shrink-0 place-items-center rounded-full bg-teal-soft text-teal-dark"><Navigation size={18} /></a>}</div>
 
 function Doctors() {
@@ -112,9 +116,10 @@ function NewDoctor({ onClose }: { onClose: () => void }) {
 const VisitList = ({ rows }: { rows: any[] }) => rows.length ? <ul className="text-sm">{rows.map((v) => <li key={v.id} className="border-t border-line py-3 first:border-0"><div className="flex justify-between gap-2"><strong>{v.doctor}</strong><span className="shrink-0 text-xs text-muted">{date(v.checked_in_at)}, {time(v.checked_in_at)}</span></div><div className="text-muted">{v.outcome ? OUTCOME[v.outcome] : v.auto_closed ? 'Not completed' : 'In progress'}{v.meeting_ended_at && ` · ${duration((+new Date(v.meeting_ended_at) - +new Date(v.meeting_started_at)) / 1000)} meeting`}</div>{v.notes && <p className="mt-1">{v.notes}</p>}{v.follow_up_date && <p className="mt-1 text-xs text-muted">Follow-up: {date(v.follow_up_date)}</p>}</li>)}</ul> : <Empty title="No visits in this period" />
 
 function Plan() {
-  const [d, setD] = useState(today()), q = useRpc<any[]>('executive_plan', { p_date: d })
-  return <><h1 className="text-lg font-semibold text-navy">My plan</h1><div className="flex gap-2 overflow-x-auto pb-1">{Array.from({ length: 7 }, (_, i) => addDays(today(), i)).map((x, i) => <button key={x} onClick={() => setD(x)} aria-pressed={x === d} className={cx('min-h-11 shrink-0 rounded-lg border px-3.5 text-sm font-medium', x === d ? 'border-teal bg-teal text-white' : 'border-line bg-white')}>{i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : date(x).slice(0, 6)}</button>)}</div>
-    <Load q={q}>{(rows) => <Card>{rows.length ? <div className="divide-y divide-line">{rows.map((p) => <PlanItem key={p.id} p={p} />)}</div> : <Empty title="No visits planned">You can still visit any of your assigned doctors.</Empty>}</Card>}</Load></>
+  const { home, fix } = useField(), docs = useRpc<any[]>('executive_doctors'), [place, setPlace] = useState<any>(null), s = home.data?.session
+  const blocked = !home.data || !docs.data ? 'Loading…' : home.data.visit ? 'Finish your current visit first.' : !s || s.ended_at ? 'Press Start My Day on Home first.' : s.status === 'on_break' ? 'End your break on Home first.' : null
+  const start = (id: string) => { const p = nearest(docs.data ?? [], fix).find((x) => x.doctor.id === id); if (p) setPlace(p) }
+  return <><Planner stripTop="top-13" start={{ blocked, start }} />{place && <CheckIn place={place} onClose={() => setPlace(null)} />}</>
 }
 function History() {
   const [r, setR] = useState(preset('this_week')), q = useRpc('executive_history', { p_from: r.from, p_to: r.to })
@@ -122,12 +127,12 @@ function History() {
 }
 function Profile() {
   const { home } = useField(), { user, signOut } = useAuth(), on = home.data?.session && !home.data.session.ended_at
-  return <><h1 className="text-lg font-semibold text-navy">Profile</h1><Load q={home}>{(h) => <><Card className="p-5"><Facts items={[['Name', h.executive.name], ['Executive ID', h.executive.code], ['Username', user?.username], ['Contact', h.executive.phone], ['Centre', h.executive.centre], ['Territory', [h.executive.territory, h.executive.region].filter(Boolean).join(', ') || '–'], ['Working hours', `${h.executive.work_start.slice(0, 5)} to ${h.executive.work_end.slice(0, 5)}`], ['Visits this month', `${h.month_visits} of ${h.executive.monthly_target}`]]} /></Card>
+  return <><h1 className="text-lg font-semibold text-navy">Profile</h1><Load q={home}>{(h) => <><Card className="p-5"><Facts items={[['Name', h.executive.name], ['Executive ID', h.executive.code], ['Username', user?.username], ['Contact', h.executive.phone], ['Centre', h.executive.centre], ['Territory', [h.executive.territory, h.executive.region].filter(Boolean).join(', ') || '–'], ['Working hours', `${h.executive.work_start.slice(0, 5)} to ${h.executive.work_end.slice(0, 5)}`], ['Visits this month', h.month_visits]]} /></Card>
     <Card title="Registered home location"><p className="px-5 pb-4 text-sm">{h.executive.home ? <>{h.executive.home.address}<span className="block text-muted">{h.executive.home.latitude}, {h.executive.home.longitude}</span></> : 'Not registered'}<span className="mt-2 block text-xs text-muted">Visible only to you and administrators. Used to estimate your return distance.</span></p></Card></>}</Load>
     <Card title="About location"><p className="px-5 pb-4 text-sm text-muted">Your location is recorded only between Start My Day and End My Day, and only while this page is open.</p></Card>
     <Button className="w-full" icon={LogOut} disabled={on} onClick={signOut}>Sign out</Button>{on && <p className="text-center text-xs text-muted">End your day before signing out.</p>}</>
 }
 export default function ExecutiveApp() {
-  return <FieldProvider><MobileShell status={<GpsPill />} nav={[['/executive', 'Home', House], ['/executive/doctors', 'Doctors', Stethoscope], ['/executive/plan', 'My Plan', CalendarDays], ['/executive/history', 'History', HistoryIcon], ['/executive/profile', 'Profile', UserRound]]}>
+  return <FieldProvider><MobileShell status={<GpsPill />} nav={[['/executive', 'Home', House], ['/executive/doctors', 'Doctors', Stethoscope], ['/executive/plan', 'Planner', CalendarDays], ['/executive/history', 'History', HistoryIcon], ['/executive/profile', 'Profile', UserRound]]}>
     <VisitBar /><Routes><Route index element={<Home />} /><Route path="doctors" element={<Doctors />} /><Route path="plan" element={<Plan />} /><Route path="history" element={<History />} /><Route path="profile" element={<Profile />} /><Route path="*" element={<Navigate to="/executive" replace />} /></Routes></MobileShell></FieldProvider>
 }

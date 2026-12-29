@@ -1,4 +1,4 @@
-import { ChartColumn, ClipboardList, LayoutDashboard, LogOut, MapPinned, Menu, PanelLeftClose, PanelLeftOpen, Settings as Cog, Stethoscope, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ChartColumn, ClipboardList, LayoutDashboard, LogOut, MapPinned, Menu, PanelLeftClose, PanelLeftOpen, Settings as Cog, Stethoscope, Users, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from '../lib/auth'
@@ -7,9 +7,9 @@ import { Avatar } from '../ui/Avatar'
 import { Mark } from '../ui/Brand'
 import Dashboard from './Dashboard'
 
-const Live = lazy(() => import('./Live')), Executives = lazy(() => import('./Executives')), ExecutiveProfile = lazy(() => import('./ExecutiveProfile'))
+const Live = lazy(() => import('./Live')), Planner = lazy(() => import('./Planner')), Executives = lazy(() => import('./Executives')), ExecutiveProfile = lazy(() => import('./ExecutiveProfile'))
 const Doctors = lazy(() => import('./Doctors')), Referrals = lazy(() => import('./Referrals')), Reports = lazy(() => import('./Reports')), Settings = lazy(() => import('./Settings'))
-const NAV: [string, string, LucideIcon][] = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/live', 'Live Tracking', MapPinned], ['/admin/executives', 'Executives', Users], ['/admin/doctors', 'Doctors', Stethoscope], ['/admin/referrals', 'Patient Referrals', ClipboardList], ['/admin/reports', 'Reports', ChartColumn]]
+const NAV: [string, string, LucideIcon][] = [['/admin', 'Dashboard', LayoutDashboard], ['/admin/live', 'Live Tracking', MapPinned], ['/admin/planner', 'Visit Planner', CalendarDays], ['/admin/executives', 'Executives', Users], ['/admin/doctors', 'Doctors', Stethoscope], ['/admin/referrals', 'Patient Referrals', ClipboardList], ['/admin/reports', 'Reports', ChartColumn]]
 
 export default function AdminApp() {
   const { user, signOut } = useAuth(), [slim, setSlim] = useState(() => localStorage.getItem('fc-slim') === '1'), [open, setOpen] = useState(false), here = useLocation().pathname
@@ -29,6 +29,6 @@ export default function AdminApp() {
         <button className={cx(side, 'hidden md:flex')} aria-label={slim ? 'Expand menu' : 'Collapse menu'} onClick={() => { setSlim(!slim); localStorage.setItem('fc-slim', slim ? '0' : '1') }}>{slim ? <PanelLeftOpen size={19} /> : <><PanelLeftClose size={19} />Collapse</>}</button></div>
     </aside>
     <div className="min-w-0 flex-1"><div className="flex items-center gap-2 bg-navy px-3 py-2 font-semibold text-white md:hidden"><button aria-label="Open menu" className="p-2" onClick={() => setOpen(true)}><Menu /></button>Field Connect</div>
-      <Suspense fallback={<Loading />}><Routes><Route index element={<Dashboard />} /><Route path="live" element={<Live />} /><Route path="executives" element={<Executives />} /><Route path="executives/:id" element={<ExecutiveProfile />} /><Route path="doctors" element={<Doctors />} /><Route path="referrals" element={<Referrals />} /><Route path="reports" element={<Reports />} /><Route path="settings" element={<Settings />} /><Route path="*" element={<Navigate to="/admin" replace />} /></Routes></Suspense></div>
+      <Suspense fallback={<Loading />}><Routes><Route index element={<Dashboard />} /><Route path="live" element={<Live />} /><Route path="planner" element={<Planner />} /><Route path="executives" element={<Executives />} /><Route path="executives/:id" element={<ExecutiveProfile />} /><Route path="doctors" element={<Doctors />} /><Route path="referrals" element={<Referrals />} /><Route path="reports" element={<Reports />} /><Route path="settings" element={<Settings />} /><Route path="*" element={<Navigate to="/admin" replace />} /></Routes></Suspense></div>
   </div>
 }
