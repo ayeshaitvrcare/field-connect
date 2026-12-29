@@ -5,6 +5,7 @@ import { useAction } from '../lib/data'
 import { OUTCOME, date, distance, time, today } from '../lib/format'
 import { rpc } from '../lib/supabase'
 import { Button, Card, FormModal, Input, Modal, Notice, TextArea, Toggle, cx, useToast } from '../ui'
+import { Brief } from '../planner/parts'
 import { useField } from './tracker'
 
 export const metres = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`)
@@ -100,6 +101,7 @@ export function VisitFlow({ visit }: { visit: any }) {
     <div><h1 className="text-lg font-semibold text-navy">{visit.doctor_name}</h1><p className="text-sm text-muted">{visit.clinic_name} · checked in {time(visit.checked_in_at)}{!visit.gps_verified && ' · manual'}</p></div>
     <ol aria-label="Visit progress" className="grid grid-cols-4 gap-2">{STEPS.map((s, i) => <li key={s} aria-current={i === at ? 'step' : undefined} className={cx('border-t-4 pt-1.5 text-xs font-medium', i < at ? 'border-teal text-teal-dark' : i === at ? 'border-navy text-navy' : 'border-line text-muted')}>{i < at && <Check size={13} className="mr-0.5 inline" />}{s}</li>)}</ol>
     {(step === 'arrive' || step === 'meeting') && pending.map((f: any) => <Notice key={f.id} tone="blue"><strong>Follow-up due {date(f.due_date)}</strong>{f.note && <span className="block">{f.note}</span>}</Notice>)}
+    {(step === 'arrive' || step === 'meeting') && <Brief short doctorId={visit.doctor_id} />}
     {step === 'arrive' && <Card className="p-5"><h2 className="text-center font-semibold text-navy">Waiting for the doctor</h2><Clock since={visit.checked_in_at} />
       <Button size="lg" variant="primary" icon={UserRound} className="w-full" busy={start.isPending} onClick={() => start.mutate()}>Start meeting</Button>
       <p className="mt-6 mb-2 text-sm text-muted">Could not meet the doctor?</p>
