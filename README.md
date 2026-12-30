@@ -29,7 +29,7 @@ Field force management and doctor referral tracking for a diagnostic company. On
 - [x] Settings: centres, regions, investigations and tariffs, targets, questionnaire, GPS, privacy
 - [x] Executives and doctors: profiles, assignment, visit plans, imports, referral links and QR codes
 - [x] Executive module: work day, GPS, geofencing, visits, calls, follow-ups
-- [x] Visit planner for Admin and executives, with drag and drop and suggested visits
+- [x] Visit planner for Admin and executives, with drag and drop, a doctor list and suggested visits
 - [x] Dashboard, live tracking, executive profiles, route history
 - [x] Public referral page and doctor module
 - [x] Referral management, billing, payments, booking import

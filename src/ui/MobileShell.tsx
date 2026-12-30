@@ -4,9 +4,9 @@ import { NavLink } from 'react-router'
 import { Mark } from './Brand'
 import { cx } from '.'
 
-export function MobileShell({ nav, status, children }: { nav: [string, string, LucideIcon][]; status?: ReactNode; children: ReactNode }) {
+export function MobileShell({ nav, status, wide, children }: { /** Uses the whole width of a computer screen. */ wide?: boolean; nav: [string, string, LucideIcon][]; status?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-dvh max-w-2xl pb-24">
+    <div className={cx('mx-auto min-h-dvh max-w-2xl pb-24', wide && 'lg:max-w-[1440px]')}>
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-navy px-4 py-3 text-white"><span className="flex items-center gap-2.5 font-semibold"><Mark size={28} tile />Field Connect</span>{status}</header>
       <main className="space-y-4 p-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]"><div className="mx-auto flex max-w-2xl">

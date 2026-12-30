@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronRight, Coffee, History as HistoryIcon, House, LogOut, MapPin, Navigation, Phone, PhoneCall, Play, Plus, Square, Stethoscope, UserRound } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from '../lib/auth'
 import { useAction, useRpc } from '../lib/data'
 import { OUTCOME, STATUS, addDays, ago, date, duration, km, num, preset, time, today } from '../lib/format'
@@ -134,6 +134,6 @@ function Profile() {
     <Button className="w-full" icon={LogOut} disabled={on} onClick={signOut}>Sign out</Button>{on && <p className="text-center text-xs text-muted">End your day before signing out.</p>}</>
 }
 export default function ExecutiveApp() {
-  return <FieldProvider><MobileShell status={<GpsPill />} nav={[['/executive', 'Home', House], ['/executive/doctors', 'Doctors', Stethoscope], ['/executive/plan', 'Planner', CalendarDays], ['/executive/history', 'History', HistoryIcon], ['/executive/profile', 'Profile', UserRound]]}>
+  return <FieldProvider><MobileShell wide={useLocation().pathname === '/executive/plan'} status={<GpsPill />} nav={[['/executive', 'Home', House], ['/executive/doctors', 'Doctors', Stethoscope], ['/executive/plan', 'Planner', CalendarDays], ['/executive/history', 'History', HistoryIcon], ['/executive/profile', 'Profile', UserRound]]}>
     <VisitBar /><Routes><Route index element={<Home />} /><Route path="doctors" element={<Doctors />} /><Route path="plan" element={<Plan />} /><Route path="referrals" element={<Referrals />} /><Route path="history" element={<History />} /><Route path="profile" element={<Profile />} /><Route path="*" element={<Navigate to="/executive" replace />} /></Routes></MobileShell></FieldProvider>
 }

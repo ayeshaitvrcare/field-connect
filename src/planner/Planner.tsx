@@ -10,9 +10,9 @@ import { Board, type Drop } from './Board'
 import { SPANS, SuggestModal } from './SuggestModal'
 import { Confirm, Reschedule, VisitForm, type Clash } from './VisitForm'
 import { VisitPanel, type StartVisit } from './VisitPanel'
-import { dayList, freeSlot, hhmm, isPending, mins, reorder, shortDay, type Move, type Options, type Visit } from './plan'
+import { dayList, freeSlot, hhmm, isPending, mins, reorder, shortDay, type Doctor, type Move, type Options, type Visit } from './plan'
 
-type Open = { kind: 'add'; day: string } | { kind: 'suggest' } | { kind: 'view' | 'edit' | 'remove'; id: string } | { kind: 'move'; visit: Visit; clash?: Clash; to?: { date: string; time: string | null } }
+type Open = { kind: 'add'; day: string; pick?: { doctor: Doctor; dropped?: boolean; part?: Drop['part'] } } | { kind: 'suggest' } | { kind: 'view' | 'edit' | 'remove'; id: string } | { kind: 'move'; visit: Visit; clash?: Clash; to?: { date: string; time: string | null } }
 
 /** One planner for both roles. With `executives` it is the Admin's; otherwise the signed-in executive sees only their own schedule. */
 export function Planner({ executives, start, stripTop }: { executives?: Option[]; start?: StartVisit; stripTop: string }) {
@@ -54,6 +54,12 @@ export function Planner({ executives, start, stripTop }: { executives?: Option[]
     const r = await move([{ id: v.id, date: d.day, time }], when)
     if (r) setOpen({ kind: 'move', visit: v, clash: r, to: { date: d.day, time } })
   }
+  // Days still to come for each doctor. A visit already completed today is not "planned" any more.
+  const planned = useMemo(() => { const m = new Map<string, string[]>(); for (const b of o?.booked ?? []) if (b.doctor_id && !visits.some((v) => v.id === b.id && v.state === 'completed')) m.set(b.doctor_id, [...(m.get(b.doctor_id) ?? []), b.date].sort()); return m }, [o, visits])
+  const dropDoctor = (doctor: Doctor, d: Drop) => {
+    if (o?.booked.some((b) => b.doctor_id === doctor.id && b.date === d.day)) return toast(`${doctor.name} is already planned on ${shortDay(d.day)}`, 'error')
+    setOpen({ kind: 'add', day: d.day, pick: { doctor, dropped: true, part: d.part } })
+  }
   const saved = (text: string) => (u?: Move) => { close(); if (u) setUndo({ moves: [u], text: 'Visit rescheduled' }); else toast(text) }
 
   const near = [t, addDays(t, 1), addDays(t, 2)].indexOf(from), current = open && 'id' in open ? visits.find((v) => v.id === open.id) : undefined, count = (f: (v: Visit) => boolean) => visits.filter(f).length, missed = q.data?.missed_since
@@ -69,11 +75,11 @@ export function Planner({ executives, start, stripTop }: { executives?: Option[]
     </div>
     <dl aria-label="Summary of this period" className="grid grid-cols-5 divide-x divide-line rounded-xl border border-line bg-white py-2.5 text-center">{([['Total', 'Planned', count(() => true), ''], ['Completed', '', count((v) => v.state === 'completed'), 'text-[#17714a]'], ['Pending', '', count((v) => isPending(v) || v.state === 'in_progress'), 'text-teal-dark'], ['Missed', '', count((v) => v.state === 'missed'), 'text-[#a02c2c]'], ['Rescheduled', '', count((v) => !!v.moved_from), 'text-[#4a5a6c]']] as const).map(([label, more, n, tone]) => <div key={label} className="flex min-w-0 flex-col-reverse justify-end px-1 lg:flex-row-reverse lg:items-baseline lg:justify-center lg:gap-2"><dt className="text-[10.5px] text-muted sm:text-xs lg:text-[13px]">{label} {more}</dt><dd className={cx('text-lg font-semibold tabular-nums', tone || 'text-navy')}>{n}</dd></div>)}</dl>
     {missed?.count > 0 && from > missed.from && <button type="button" onClick={() => put({ from: missed.from, days: missed.from < addDays(t, -6) ? '15' : null })} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-[#f3cfcf] bg-[#fdf2f2] px-4 py-2 text-left text-sm text-[#a02c2c]"><span><strong>{missed.count} missed {missed.count === 1 ? 'visit' : 'visits'}</strong> in the last 14 days</span><span className="shrink-0 font-semibold">Show</span></button>}
-    <Load q={{ ...q, data: q.isPlaceholderData && q.data?.id !== who && admin ? undefined : q.data }}>{() => <Board days={dayList(from, days)} visits={visits} doctors={doctors} stripTop={stripTop} onAdd={(day) => setOpen({ kind: 'add', day })} onOpen={(v) => setOpen({ kind: 'view', id: v.id })} onDrop={drop} />}</Load>
+    <Load q={{ ...q, data: q.isPlaceholderData && q.data?.id !== who && admin ? undefined : q.data }}>{() => <Board days={dayList(from, days)} visits={visits} doctors={doctors} stripTop={stripTop} onAdd={(day) => setOpen({ kind: 'add', day })} onOpen={(v) => setOpen({ kind: 'view', id: v.id })} onDrop={drop} onDropDoctor={dropDoctor} onPick={(doctor) => setOpen({ kind: 'add', day: from < t ? t : from, pick: { doctor } })} list={o?.doctors} planned={planned} owner={executives?.find((x) => x.value === who)?.label} admin={admin} />}</Load>
     <p className="text-xs text-muted">Drag a visit to another day, or above or below another visit to change the order. On a phone, press and hold it first. You can also tap a visit and choose Reschedule.</p>
 
     {undo && <div role="status" className={cx('fixed inset-x-0 z-30 mx-auto flex w-fit max-w-[92vw] items-center gap-3 rounded-xl bg-navy py-2 pr-2 pl-4 text-sm font-medium text-white shadow-xl', admin ? 'bottom-6' : 'bottom-20')}><CalendarClock size={17} className="shrink-0" />{undo.text}<button type="button" className="flex min-h-10 items-center gap-1.5 rounded-lg bg-white/15 px-3 font-semibold hover:bg-white/25" onClick={() => { const m = undo.moves; setUndo(null); void move(m, '', true).then((r) => { if (r) toast(`That time is now taken by ${r.clash}`, 'error') }) }}><Undo2 size={16} />Undo</button></div>}
-    {open?.kind === 'add' && <VisitForm day={open.day} executive={who} executives={executives} hours={hours} onClose={close} onSaved={saved('Visit added')} />}
+    {open?.kind === 'add' && <VisitForm day={open.day} pick={open.pick} executive={who} executives={executives} hours={hours} onClose={close} onSaved={saved('Visit added')} />}
     {open?.kind === 'suggest' && <SuggestModal plan={q.data} executive={who} from={from} days={days} onClose={close} onSaved={(n) => { close(); toast(`${n} ${n === 1 ? 'visit' : 'visits'} added to the plan`) }} />}
     {open?.kind === 'view' && current && <VisitPanel visit={current} doctor={current.doctor_id ? doctors.get(current.doctor_id) : undefined} executive={who} admin={admin} busy={done.isPending} onClose={close} start={start && { ...start, start: (id) => { close(); start.start(id) } }} onEdit={() => setOpen({ kind: 'edit', id: current.id })} onReschedule={() => setOpen({ kind: 'move', visit: current })} onRemove={() => setOpen({ kind: 'remove', id: current.id })} onDone={() => done.mutate(current.id)} />}
     {open?.kind === 'edit' && current && <VisitForm visit={current} executive={who} hours={hours} onClose={close} onSaved={saved('Visit updated')} />}

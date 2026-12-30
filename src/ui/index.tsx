@@ -172,7 +172,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = setTimeout(() => setT(null), t.kind === 'error' ? 6000 : 2800)
     return () => clearTimeout(id)
   }, [t])
-  return <ToastCtx.Provider value={show}>{children}{t && <div key={t.n} ref={ref} popover="manual" role={t.kind === 'error' ? 'alert' : 'status'} className={cx('fixed inset-x-0 top-auto bottom-24 mx-auto flex w-fit max-w-[92vw] items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl', t.kind === 'error' ? 'bg-[#a02c2c]' : 'bg-navy')}>{t.kind === 'error' ? <CircleAlert size={17} /> : <Check size={17} />}{t.m}</div>}</ToastCtx.Provider>
+  return <ToastCtx.Provider value={show}>{children}{t && <div key={t.n} ref={ref} popover="manual" role={t.kind === 'error' ? 'alert' : 'status'} className={cx('pointer-events-none fixed inset-x-0 top-auto bottom-24 mx-auto flex w-fit max-w-[92vw] items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl', t.kind === 'error' ? 'bg-[#a02c2c]' : 'bg-navy')}>{t.kind === 'error' ? <CircleAlert size={17} /> : <Check size={17} />}{t.m}</div>}</ToastCtx.Provider>
 }
 export function CopyButton({ text, label = 'Copy link' }: { text: string; label?: string }) {
   const toast = useToast()
